@@ -1,141 +1,148 @@
 # Pipeline Lab
 
-A web UI that lets a non-technical user configure, run, and review the
-ITRI671 preprocessing-effects experiments without touching the command
-line  -  for both research series:
+[![Test and publish](https://github.com/Colile1/pipeline-lab/actions/workflows/site.yml/badge.svg)](https://github.com/Colile1/pipeline-lab/actions/workflows/site.yml)
 
-- **B1**  -  `preprocessing-effects-framework/` ("prepfx")
-- **B2**  -  `Artefact/Research_Impact_of_Preprocess/`
+**Which data preparation steps actually help your model?** Drop in a CSV and
+Pipeline Lab tests them on your data, tells you which are worth keeping, and
+hands you the scikit-learn code. It runs inside your browser, so the file never
+leaves your computer.
 
-This project does not change either research codebase's experimental
-design. It is a control surface: it builds YAML configs those codebases
-already accept, shells out to their existing `run_experiment.py`, and
-reads back their existing output CSVs. It never implements its own
-statistics, scaling, or imputation logic.
+**[Open the live site](https://colile1.github.io/pipeline-lab/)**. There is
+nothing to install and no account. To see it work without a file of your own,
+[start with an example](https://colile1.github.io/pipeline-lab/check.html).
 
-## Where results live, and how to see them
+![The result for the heart disease example: a recommendation, the scores behind it and the generated code](docs/figures/site-result.png)
 
-Every run - whether launched from the Compose page or from the engine's
-`run_experiment.py` on the command line - writes one row to a single
-SQLite file in the engine's `outputs/lab.db`, with 86 typed fields.
+## The problem
 
-The dashboard reads that file **directly and read-only**. There is no
-import step, no second copy and no sync job, so:
+Scaling, filling gaps, encoding categories and dropping columns are usually
+settled by habit. "Always scale your data" is good advice for a support vector
+machine and does nothing for a random forest.
 
-- a sweep run at the command line appears in the UI immediately;
-- restarting the web server loses nothing;
-- the UI cannot corrupt a record while a sweep is writing to it.
+This began as an honours research project at North-West University, which
+measured those choices across 36 public datasets and 13 899 recorded runs. The
+site puts both halves in one place: what happened on public data, and a way to
+find out what happens on yours.
 
-Four pages read it:
+## What the research found
 
-| Page | For |
-|---|---|
-| `/dashboard` | How much has been run, by whom, at what cost. Auto-refreshes while a sweep is in progress |
-| `/findings` | What each sweep actually found: Friedman, then Wilcoxon against the baseline with Holm correction, effect sizes always, and an explicit warning when the test could not have found anything |
-| `/explorer` | Any recorded field against any other, with presets and CSV export |
-| `/guide` | What the project is and how to read a result, written for readers with no machine learning background |
+- Most choices made no detectable difference. The ones that did belonged to
+  particular models.
+- Standard scaling helped the support vector machine on 12 of 16 datasets
+  (Holm-adjusted p = 0.0071). Tree ensembles barely noticed scaling.
+- With a different random seed, only 35 percent of the missing-value findings
+  came back.
+- One prediction was [registered in advance](docs/PREREGISTRATION-HELDOUT.md)
+  and tested on five unseen datasets. It won on three and was **not confirmed**.
+  The site says so.
 
-From code, it is an ordinary SQLite database with one `runs` table, so
-any SQL tool can read it. The engine's `analyse.py` runs the same
-statistical framework from the command line, and a test asserts the two
-agree on the real record.
+## Who it is for
 
+**Thandi** has a CSV from her department, a deadline and data she may not
+upload anywhere. She needs an answer about her own file, and code she can run.
 
-## What it does
+**Pieter** is hiring and has three minutes. He needs something that opens at
+once, an example to click and a reason to believe it.
 
-1. **Datasets**  -  browse each engine's registered dataset catalogue, or
-   upload a new CSV (validated, characterised, and registered into that
-   engine's catalogue  -  never silently reshaped).
-2. **New experiment**  -  a wizard: pick engine (B1/B2), pick factor
-   (scaling or imputation), pick datasets, pick models, set k-fold CV and
-   seed, and for the imputation factor set missingness rate(s) and
-   mechanism(s). Every choice is constrained to that engine's fixed
-   design list (see each engine's own design notes)  -  the UI cannot express
-   a technique, model, or metric the research design does not already
-   allow.
-3. **Run**  -  writes the YAML config, launches `run_experiment.py` as a
-   background process, and streams its progress.
-4. **Run validation summary**  -  after completion: config used, folds
-   completed vs expected, any failed folds/errors, and sanity flags
-   (e.g. achieved missingness rate vs requested, class balance) before
-   the user is shown results.
-5. **Results**  -  renders the engine's own summary/verdict tables as
-   sortable tables and simple charts.
+Every feature on the public site serves a step in
+[their journeys](docs/user-journeys.md). The two are design assumptions, and
+have not yet been tested with real users.
 
-## Layout
+## How it works
 
-| Folder | Role |
-|---|---|
-| `backend/app/api/` | FastAPI routes (datasets, experiments, runs, results) |
-| `backend/app/core/` | Pure logic: config building, run launching, run-status parsing  -  the only I/O exceptions are writing a config file and launching a subprocess, both documented where they happen |
-| `backend/app/engines/` | One adapter per research codebase (prepfx, b2): path to repo, config schema, fixed technique/model/mechanism lists, subprocess invocation under that engine's own `.venv`, output-table/results-extraction locations |
-| `backend/app/uploads/` | Dataset upload handling: schema validation, characteristic computation, catalogue registration |
-| `frontend/` | Static HTML/CSS/JS, plain Material/Google styling (white surfaces, one blue accent, text-only nav, no icons or emoji) - no build step, no Node |
-| `data/uploads/` | Staging area for uploaded CSVs before they're registered into an engine's own dataset cache |
-| `data/runs/<run-id>/` | Everything one dashboard-launched run writes: its config, its log, and (for prepfx) its isolated output directory  -  never the target engine's own `configs/`/`outputs/` |
-| `docs/build-order.md` | Numbered build steps with verification |
-| `start.bat` | Windows double-click launcher  -  installs dependencies, checks engine prerequisites, opens the browser, starts the server |
-
-## Prerequisites
-
-This app shells out to the two target repos' own `run_experiment.py`
-**under each repo's own virtual environment**  -  it never installs their
-dependencies (scikit-learn, mlflow, pandas pinned to *their* versions,
-etc.) into its own. Before running the dashboard, set up each target
-repo exactly as that repo's own README says:
-
-```bash
-cd preprocessing-effects-framework
-python -m venv .venv && .venv\Scripts\activate   # Windows; see that repo's README for macOS/Linux
-pip install -r requirements.txt
-
-cd ..\Artefact\Research_Impact_of_Preprocess
-python -m venv .venv && .venv\Scripts\activate
-pip install -r requirements.txt
+```mermaid
+flowchart LR
+  subgraph build [Built once by GitHub Actions]
+    record[(Run record<br/>SQLite)] --> export[Export to JSON]
+    engine[Research engine<br/>Python] --> pack[Pack as a zip]
+  end
+  subgraph visitor [In the visitor's browser]
+    pages[Pages] --> worker[Web worker<br/>Pyodide + scikit-learn]
+    csv[Your CSV] --> worker
+    worker --> answer[Recommendation<br/>and code]
+  end
+  export --> pages
+  pack --> worker
 ```
 
-If a repo's `.venv` does not exist, a run launched through the dashboard
-will still start, but fails almost immediately with that repo's own
-import error (e.g. `ModuleNotFoundError: No module named 'sklearn'`),
-surfaced verbatim in the run's validation summary  -  the dashboard falls
-back to its own interpreter rather than refusing to launch, so this
-looks like a run failure, not a setup error. If a run fails immediately
-with an import error naming a package the dashboard itself never uses,
-check that repo's `.venv` first.
+The research engine is ordinary Python, in
+[its own repository](https://github.com/Colile1/pipeline-lab-engine).
+[Pyodide](https://pyodide.org) runs that same code in a web worker, so the site
+and the study score a pipeline in exactly the same way. The pages are plain
+HTML, CSS and JavaScript, with no framework and nothing loaded from other sites.
 
-## Quick start
+A test on your data goes like this:
 
-**Windows:** double-click `start.bat` in this folder. It installs this
-app's own dependencies, warns if either target engine's own `.venv` is
-missing  -  all three, including the Pipeline Lab engine (see
-Prerequisites above)  -  opens your browser, and starts the server. Close
-its console window (or Ctrl+C) to stop it.
+1. A fifth of the rows is set aside before anything is tried.
+2. Each model is scored with plain preparation, using five-fold cross-validation.
+3. One thing is changed at a time, on the same folds.
+4. A change is kept only if it wins in at least four of the five folds and by
+   more than the fold-to-fold noise.
+5. The winner is scored once on the rows set aside in step 1.
 
-**Manually, any OS:**
+## Decisions and trade-offs
+
+**Python in the browser, not on a server.** Free servers sleep, and a visitor
+would wait for one to wake. They would also have to upload their data. Running
+in the browser removes both problems and costs nothing to host. The price is a
+download of about 40 MB before the first test, a cap of 2 000 rows, and speed
+that depends on the visitor's computer.
+
+**A rule for keeping changes, not a p-value.** The folds of a single dataset
+overlap, so the usual tests would claim more certainty than there is. The tool
+uses a plain rule and describes it as one. Significance tests are kept for the
+research pages, where each dataset is an independent observation.
+
+**Rows set aside before the search.** Trying a dozen options and quoting the
+best score flatters the result. The winner is therefore scored once more on
+rows that had no part in choosing it, and the site shows that score separately.
+
+**Mean filling as the baseline, not deleting rows.** Deleting incomplete rows
+looked strong in an early analysis. It was being scored on a smaller, easier
+set of rows. The finding was withdrawn, and the tool avoids the same trap.
+
+**Pages exported from the app, not rewritten.** The public site is generated
+from the full app's own templates and functions. Two versions of a number
+cannot drift apart when there is only one.
+
+## What I would build next
+
+- Watch five people use it, then fix what stops them.
+- Let a visitor save a result and compare two files.
+- Use a time-ordered split when the rows have dates.
+- Add more recorded datasets with categories, where the evidence is thinnest.
+
+## Run it yourself
+
+You need Python 3.11, Node 24 and both repositories side by side.
 
 ```bash
-cd backend
-pip install -r ../requirements.txt
-uvicorn app.main:app --reload
-# open http://127.0.0.1:8000
+git clone https://github.com/Colile1/pipeline-lab
+git clone https://github.com/Colile1/pipeline-lab-engine
+cd pipeline-lab
+pip install -r requirements.txt
+python tools/build_site.py --serve    # http://127.0.0.1:8010
 ```
 
-Verified end to end (see `docs/build-order.md` step 13): a fresh
-`python -m venv`, `pip install -r requirements.txt` from this exact
-`requirements.txt`, and `uvicorn app.main:app` render all four pages and
-reach the real engine adapters, on a machine that had never run this
-dashboard before.
+The full app, which can also launch new experiments, is described in
+[docs/local-app.md](docs/local-app.md).
 
-## Reproducibility contract
+## Tests
 
-This app never invents or edits a result. It only ever:
-- writes a config file in the exact schema the target engine already reads,
-- invokes that engine's own `run_experiment.py` unmodified,
-- displays files that engine itself wrote.
+```bash
+pip install -r ../pipeline-lab-engine/requirements.txt
+python -m pytest browser/tests/test_advisor.py    # the recommendation logic
+node --test browser/tests/*.test.mjs              # the CSV reader
+python -m pytest browser/tests/test_site.py       # the built site
+node browser/tests/site_smoke.mjs build/site      # every example, end to end
+cd backend && python -m pytest                    # the app
+```
 
-If a run fails or a table is missing, the UI shows that plainly  -  it does
-not synthesize placeholder numbers.
+GitHub Actions runs these on every push, and publishes only if they all pass.
+App tests that open the two private repositories run on the author's machine.
 
-## Author
+## About
 
-Colile Sibanda, NWU Honours (ITRI671), 2026.
+Built by Colile Sibanda, BSc Honours, North-West University, 2026. The version
+submitted for the degree is tagged
+[`submission-2026`](https://github.com/Colile1/pipeline-lab/tree/submission-2026).
