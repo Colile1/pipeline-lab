@@ -1,0 +1,144 @@
+# Tests for the advisor, run under the engine's own interpreter:
+#   <engine>/.venv/python -m pytest browser/tests
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "browser"))
+for candidate in (os.environ.get("PIPELINE_LAB_ENGINE"), ROOT.parent / "pipeline-lab-engine",
+                  ROOT.parents[1] / "pipeline-lab-engine"):
+    if candidate and (Path(candidate) / "src" / "piplab").is_dir():
+        sys.path.insert(0, str(Path(candidate) / "src"))
+        break
+
+import advisor  # noqa: E402
+
+
+def request_from(frame, target, task, models=("logreg",), **extra):
+    columns = []
+    for name in frame.columns.drop(target):
+        number = pd.api.types.is_numeric_dtype(frame[name])
+        values = [None if pd.isna(v) else (float(v) if number else str(v)) for v in frame[name]]
+        columns.append({"name": name, "kind": "number" if number else "category",
+                        "values": values})
+    return {"columns": columns, "target": {"name": target, "values": frame[target].tolist()},
+            "task": task, "models": list(models), **extra}
+
+
+@pytest.fixture
+def mixed():
+    """Signal in a small-scale column beside a huge noise column, plus gaps and a category."""
+    rng = np.random.default_rng(3)
+    n = 300
+    signal, noise = rng.normal(size=n), rng.normal(size=n) * 10_000
+    colour = rng.choice(["red", "green", "blue"], n)
+    answer = np.where(signal + (colour == "red") * 0.8 > 0.3, "yes", "no")
+    frame = pd.DataFrame({"signal": signal, "it's \"odd\"": noise, "colour": colour,
+                          "answer": answer})
+    frame.loc[:30, "signal"] = np.nan
+    return frame
+
+
+def test_scaling_is_kept_for_a_model_that_needs_it(mixed):
+    out = advisor.run(request_from(mixed, "answer", "classification", ["svm"]))
+    kept = {k["component"] for k in out["models"][0]["final"]["kept"]}
+    assert "scaling" in kept
+    assert out["holdout"]["recommended"] > out["holdout"]["plain"] > 0
+    json.dumps(out)  # must cross into JavaScript unchanged
+
+
+def test_scaling_never_changes_a_random_forest_enough_to_be_kept(mixed):
+    out = advisor.run(request_from(mixed, "answer", "classification", ["random_forest"]))
+    scaling = [t for t in out["models"][0]["tests"] if t["component"] == "scaling"]
+    assert len(scaling) == 3 and not any(t["kept"] for t in scaling)
+
+
+def test_pure_noise_is_not_presented_as_a_working_model():
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame(rng.normal(size=(400, 5)), columns=list("abcde"))
+    frame["y"] = rng.normal(size=400)
+    out = advisor.run(request_from(frame, "y", "regression", ["logreg", "svm"]))
+    assert out["holdout"]["recommended"] > 0.93 * out["holdout"]["guess"]
+
+
+def test_only_choices_that_can_matter_are_tested(mixed):
+    numeric = pd.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
+    assert advisor.candidate_changes(numeric, False) == {
+        "scaling": ["standard", "minmax", "robust"]}
+    assert set(advisor.candidate_changes(mixed.drop(columns="answer"), False)) == {
+        "scaling", "imputation", "encoding"}
+
+
+@pytest.mark.parametrize("changed,kept", [
+    ([0.6, 0.6, 0.6, 0.6, 0.6], True),
+    ([0.5, 0.5, 0.5, 0.5, 0.5], False),   # identical
+    ([0.9, 0.5, 0.5, 0.5, 0.5], False),   # one lucky fold
+    ([0.4, 0.4, 0.4, 0.4, 0.4], False),   # worse
+])
+def test_the_bar_for_keeping_a_change(changed, kept):
+    assert advisor.compare_folds([0.5] * 5, changed, True)["kept"] is kept
+
+
+def test_a_lower_error_counts_as_a_gain():
+    assert advisor.compare_folds([2.0] * 5, [1.0] * 5, False)["gain"] == 1.0
+
+
+@pytest.mark.parametrize("rows,labels,message", [
+    (20, ["a", "b"] * 10, "At least 40"),
+    (60, ["a"] * 60, "only one distinct"),
+    (60, ["a"] * 57 + ["rare"] * 3, "'rare' has only 3"),
+])
+def test_unusable_data_is_refused_with_a_reason(rows, labels, message):
+    frame = pd.DataFrame({"x": np.arange(rows, dtype=float), "y": labels})
+    with pytest.raises(advisor.AdvisorError, match=message):
+        advisor.run(request_from(frame, "y", "classification"))
+
+
+def test_large_files_are_sampled_and_the_result_says_so():
+    rng = np.random.default_rng(1)
+    frame = pd.DataFrame({"x": rng.normal(size=5000)})
+    frame["y"] = frame.x * 2 + rng.normal(size=5000)
+    out = advisor.run(request_from(frame, "y", "regression"))
+    assert (out["rows_supplied"], out["rows_used"]) == (5000, advisor.MAX_ROWS)
+
+
+def test_progress_reaches_the_total(mixed):
+    seen = []
+    advisor.run(request_from(mixed, "answer", "classification"),
+                lambda done, total, label: seen.append((done, total)))
+    assert seen[-1][0] == seen[-1][1] == len(seen)
+
+
+@pytest.mark.parametrize("task,levels,model", [
+    ("classification", {"scaling": "robust", "imputation": "knn", "encoding": "target"}, "svm"),
+    ("classification", {"selection": "rfe", "encoding": "ordinal"}, "gradient_boosting"),
+    ("regression", {"selection": "mutual_info", "imputation": "median"}, "logreg"),
+])
+def test_the_exported_script_runs_and_matches_the_engine(mixed, tmp_path, task, levels, model):
+    """The download is the product: run it as a visitor would, odd column names included."""
+    if task == "regression":
+        mixed["answer"] = mixed["it's \"odd\""] / 1e4 + np.arange(len(mixed)) / 100
+    mixed.to_csv(tmp_path / "d.csv", index=False, sep=";")
+    X, y = mixed.drop(columns="answer"), mixed["answer"]
+    full = {**advisor.PLAIN, **levels}
+    fitted = advisor._fit(X, y, task, model, full)
+    kept = advisor.selected_feature_counts(fitted)["n_features_selected"]
+    code = advisor.pipeline_code(levels=full, model=model, task=task, X=X, target="answer",
+                                 n_selected=kept, csv={"filename": "d.csv", "delimiter": ";"})
+    script = tmp_path / "s.py"
+    script.write_text(code + "import json; print(json.dumps(pipeline.predict(X).tolist()))\n",
+                      encoding="utf-8")
+    done = subprocess.run([sys.executable, str(script)], cwd=tmp_path, capture_output=True,
+                          text=True, timeout=100)
+    assert done.returncode == 0, done.stderr
+    exported = json.loads(done.stdout.strip().splitlines()[-1])
+    if levels.get("encoding") == "target" or levels.get("selection") == "mutual_info":
+        return  # both use random numbers inside, so only a clean run is checked
+    assert exported == fitted.predict(X).tolist()
