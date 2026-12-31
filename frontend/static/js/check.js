@@ -65,16 +65,16 @@ function card(title) {
 
 // ------------------------------------------------------------ step 1: file
 
-function useText(text, filename, target = null) {
+function hideFile() {
   stopTest();
+  state.file = null;
+  clearChildren(byId("file-banner"));
   [...CARDS, "results"].forEach((id) => { byId(id).hidden = true; });
-  try {
-    state.file = { ...parseCsv(text), filename };
-  } catch (err) {
-    state.file = null;
-    showBanner(byId("file-banner"), err.message);
-    return;
-  }
+}
+
+function useTable(table, filename, target = null) {
+  hideFile();
+  state.file = { ...table, filename };
   const { columns, rows } = state.file;
   state.uses = {};
   state.repeats = repeatedRows(columns);
@@ -92,34 +92,76 @@ function useText(text, filename, target = null) {
   targetChanged();
 }
 
-/** The text of a chosen file. Raises an Error to show when it is too large. */
-async function readText(file) {
+/**
+ * Open a chosen file, CSV or Excel.
+ * Output: {sheets, parse}; sheets is [] for a CSV, and parse(options, sheet)
+ * resolves with the parsed table. Raises: an Error to show.
+ */
+async function openFile(file) {
   if (file.size > MAX_FILE_BYTES) {
     throw new Error(`${file.name} is larger than 20 MB. Save a sample of the rows and try that.`);
   }
-  const bytes = await file.arrayBuffer();
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder("windows-1252").decode(bytes); // older Excel exports
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (isLockedOrOldExcel(bytes)) {
+    throw new Error("This is an older .xls file or has a password. In Excel, save it as an Excel Workbook (.xlsx) "
+      + "without a password, then choose it again.");
   }
+  if (isExcel(bytes)) {
+    const book = await openWorkbook(bytes);
+    return {
+      sheets: book.sheets,
+      parse: async (options, sheet = book.sheets[0]) => parseSheet(await book.read(sheet), sheet, options),
+    };
+  }
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder("windows-1252").decode(bytes); // older Excel exports
+  }
+  return { sheets: [], parse: async (options) => parseCsv(text, options) };
 }
 
 async function useFile(file) {
   if (!file) return;
+  hideFile();
   try {
-    useText(await readText(file), file.name);
+    const { sheets, parse } = await openFile(file);
+    const select = byId("sheet");
+    clearChildren(select);
+    sheets.forEach((name) => select.add(new Option(name, name)));
+    byId("sheet-row").hidden = sheets.length < 2;
+    // Many workbooks open with a page of notes; start on the first real table.
+    for (const name of sheets.length > 1 ? sheets : []) {
+      try {
+        await parse({}, name);
+        select.value = name;
+        break;
+      } catch { /* not a table; the visitor can still choose it and see why */ }
+    }
+    const show = async () => {
+      hideFile();
+      try {
+        useTable(await parse({}, select.value || undefined), file.name);
+      } catch (err) {
+        showBanner(byId("file-banner"), err.message);
+      }
+    };
+    select.onchange = show;
+    await show();
   } catch (err) {
+    byId("sheet-row").hidden = true;
     showBanner(byId("file-banner"), err.message);
   }
 }
 
 async function useExample(name, target) {
   byId("csv-file").value = "";
+  byId("sheet-row").hidden = true;
   try {
     const response = await fetch(`examples/${name}.csv`);
     if (!response.ok) throw new Error(`The example could not be loaded (HTTP ${response.status}).`);
-    useText(await response.text(), `${name}.csv`, target);
+    useTable(parseCsv(await response.text()), `${name}.csv`, target);
   } catch (err) {
     showBanner(byId("file-banner"), err.message);
   }
@@ -379,7 +421,7 @@ function startTest() {
       include_selection: byId("include-selection").checked,
       csv: {
         filename: state.file.filename, delimiter: state.file.delimiter, decimal: state.file.decimal,
-        drop_repeats: state.dropRepeats,
+        drop_repeats: state.dropRepeats, sheet: state.file.sheet, header_row: state.file.headerRow,
       },
     },
   });
@@ -510,7 +552,7 @@ function save(text, filename, type) {
 function codeCard(result) {
   const node = card("The code");
   node.appendChild(paragraph("The recommended pipeline as a plain scikit-learn script. Put it beside your "
-    + "CSV and run it.", "card-body"));
+    + "file and run it.", "card-body"));
   const code = document.createElement("pre");
   code.className = "code-view";
   code.tabIndex = 0;

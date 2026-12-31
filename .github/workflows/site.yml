@@ -27,7 +27,8 @@ jobs:
       matrix:
         include:
           - name: advisor
-            run: python -m pytest -q browser/tests/test_advisor.py --durations=5
+            # openpyxl is what the exported script needs to read Excel files.
+            run: pip install -q openpyxl==3.1.5 && python -m pytest -q browser/tests/test_advisor.py --durations=5
           - name: app
             # The two earlier engines are private, so tests that open their
             # folders run on the author's machine only.

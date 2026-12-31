@@ -2,10 +2,11 @@
 
 [![Test and publish](https://github.com/Colile1/pipeline-lab/actions/workflows/site.yml/badge.svg)](https://github.com/Colile1/pipeline-lab/actions/workflows/site.yml)
 
-**Which data preparation steps actually help your model?** Drop in a CSV and
-Pipeline Lab tests them on your data, tells you which are worth keeping, and
-hands you the scikit-learn code. It runs inside your browser, so the file never
-leaves your computer.
+**Which data preparation steps actually help your model?** Drop in a CSV or
+Excel file and Pipeline Lab checks it for problems, tests the steps on your
+data and tells you which are worth keeping. You get the scikit-learn code, a
+report with a draft of your methods section, and predictions for new rows. It
+runs inside your browser, so the file never leaves your computer.
 
 **[Open the live site](https://colile1.github.io/pipeline-lab/)**. There is
 nothing to install and no account. To see it work without a file of your own,
@@ -58,8 +59,9 @@ flowchart LR
   end
   subgraph visitor [In the visitor's browser]
     pages[Pages] --> worker[Web worker<br/>Pyodide + scikit-learn]
-    csv[Your CSV] --> worker
-    worker --> answer[Recommendation<br/>and code]
+    csv[Your file] --> check[Data check]
+    check --> worker
+    worker --> answer[Recommendation, code,<br/>report, predictions]
   end
   export --> pages
   pack --> worker
@@ -105,10 +107,16 @@ set of rows. The finding was withdrawn, and the tool avoids the same trap.
 from the full app's own templates and functions. Two versions of a number
 cannot drift apart when there is only one.
 
+**A small Excel reader instead of a library.** The page loads no
+third-party scripts, so there is less to trust and to keep up to date. Reading
+cells, dates and sheet names takes one short file, tested on a workbook saved by
+Excel. It does not read old `.xls` files,
+and says so.
+
 ## What I would build next
 
 - Watch five people use it, then fix what stops them.
-- Let a visitor save a result and compare two files.
+- Let a visitor save a test and return to it later.
 - Use a time-ordered split when the rows have dates.
 - Add more recorded datasets with categories, where the evidence is thinnest.
 
@@ -132,7 +140,7 @@ The full app, which can also launch new experiments, is described in
 ```bash
 pip install -r ../pipeline-lab-engine/requirements.txt
 python -m pytest browser/tests/test_advisor.py    # the recommendation logic
-node --test browser/tests/*.test.mjs              # the CSV reader
+node --test browser/tests/*.test.mjs              # file reading, data check, report
 python -m pytest browser/tests/test_site.py       # the built site
 node browser/tests/site_smoke.mjs build/site      # every example, end to end
 cd backend && python -m pytest                    # the app
@@ -140,6 +148,11 @@ cd backend && python -m pytest                    # the app
 
 GitHub Actions runs these on every push, and publishes only if they all pass.
 App tests that open the two private repositories run on the author's machine.
+
+## Why things changed
+
+[The change log](docs/change-log.md) gives the reason for every change since the
+degree submission, how it was made and how it was checked.
 
 ## About
 

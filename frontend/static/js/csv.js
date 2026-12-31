@@ -64,7 +64,11 @@ const COMMA_NUMBER = /^[+-]?\d+,\d+$/;
 function parseCsv(text, { kinds = {}, keepRows = false } = {}) {
   const clean = text.replace(/^\uFEFF/, "");
   const delimiter = detectDelimiter(clean);
-  const [header, ...body] = splitCsv(clean, delimiter);
+  return typeTable(splitCsv(clean, delimiter), { delimiter, kinds, keepRows });
+}
+
+/** Type the columns of a table given as rows of text, header first. Output as parseCsv. */
+function typeTable([header, ...body], { delimiter, kinds = {}, keepRows = false }) {
   if (!header || header.length < 2) {
     throw new Error("Only one column was found. The file needs a header row and at least two columns, "
       + "separated by commas, semicolons or tabs.");

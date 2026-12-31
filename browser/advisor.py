@@ -456,25 +456,36 @@ def pipeline_code(*, levels: dict, model: str, task: str, X: pd.DataFrame, targe
     imports.add((module, name))
     steps.append(f'    ("model", {name}({arguments})),')
 
-    read = [repr(csv.get("filename") or "your-data.csv"), 'na_values=["?"]']
-    if csv.get("delimiter", ",") != ",":
-        read.append(f"sep={csv['delimiter']!r}")
-    if csv.get("decimal", ".") != ".":
-        read.append(f"decimal={csv['decimal']!r}")
+    # Categories are read as text, as the page does; TRUE/FALSE would otherwise fail to encode.
+    read = [repr(csv.get("filename") or "your-data.csv"), 'na_values=["?"]',
+            "dtype=dict.fromkeys(CATEGORY, str)"]
+    excel = csv.get("sheet")
+    if excel:
+        read.append(f"sheet_name={excel!r}")
+        if csv.get("header_row"):
+            read.append(f"header={int(csv['header_row'])}")
+    else:
+        if csv.get("delimiter", ",") != ",":
+            read.append(f"sep={csv['delimiter']!r}")
+        if csv.get("decimal", ".") != ".":
+            read.append(f"decimal={csv['decimal']!r}")
     repeats = ".drop_duplicates()" if csv.get("drop_repeats") else ""
     scoring = "f1_macro" if task == "classification" else "neg_root_mean_squared_error"
     label = "Macro-F1" if task == "classification" else "RMSE"
     sign = "" if task == "classification" else "-"
 
     lines = [
-        "# Recommended by Pipeline Lab. Needs: pip install pandas scikit-learn",
+        "# Recommended by Pipeline Lab. Needs: pip install pandas scikit-learn"
+        + (" openpyxl" if excel else ""),
         "import pandas as pd",
         *_import_lines(imports), "",
         "SEED = 671",
         f"TARGET = {target!r}",
         f"NUMERIC = {roles.numeric!r}",
         f"CATEGORY = {roles.categorical!r}", "",
-        f"data = pd.read_csv({', '.join(read)}){repeats}.dropna(subset=[TARGET])",
+        f"data = pd.read_{'excel' if excel else 'csv'}({', '.join(read)}){repeats}.dropna(subset=[TARGET])",
+        # Excel often holds numbers that were typed as text.
+        *(["data[NUMERIC] = data[NUMERIC].apply(pd.to_numeric)"] if excel and roles.numeric else []),
         "X, y = data[NUMERIC + CATEGORY], data[TARGET]", "",
         "prepare = ColumnTransformer([", *blocks, "])",
         "pipeline = Pipeline([", *steps, "])", "",

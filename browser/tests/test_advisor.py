@@ -209,3 +209,25 @@ def test_predicting_before_a_test_is_refused():
     advisor._LAST.clear()
     with pytest.raises(advisor.AdvisorError, match="Run the test first"):
         advisor.predict({"columns": []})
+
+
+@pytest.mark.parametrize("excel", [True, False])
+def test_the_script_reads_what_the_page_read(tmp_path, excel):
+    """TRUE/FALSE columns, numbers typed as text and a header lower down the sheet."""
+    source = ROOT / "browser" / "tests" / "fixtures" / "survey.xlsx"
+    if excel:
+        pytest.importorskip("openpyxl")
+        csv = {"filename": str(source), "sheet": "Data & more", "header_row": 2}
+    else:
+        rows = [(i * 7 % 11 + 0.5, "Vaal" if i % 3 else "Orkney", bool(i % 2), 10 + i % 4,
+                 "yes" if i * 7 % 11 > 5 else "no") for i in range(60)]
+        pd.DataFrame(rows, columns=["size", "town", "member", "code", "answer"]).to_csv(tmp_path / "d.csv", index=False)
+        csv = {"filename": str(tmp_path / "d.csv")}
+    seen = pd.DataFrame({"size": [0.5], "code": [10.0], "town": ["Vaal"], "member": ["TRUE"]})
+    code = advisor.pipeline_code(levels=advisor.PLAIN, model="logreg", task="classification", X=seen,
+                                 target="answer", n_selected=None, csv=csv)
+    assert ("openpyxl" in code) is excel
+    scope = {}
+    exec(code, scope)
+    assert scope["X"].shape == (60, 4)
+    assert scope["scores"].mean() > 0.8

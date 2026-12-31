@@ -1,19 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Check your data - Pipeline Lab{% endblock %}
-{% block description %}Upload a CSV and find out which preparation steps help. Runs in your browser, so your data stays on your computer.{% endblock %}
+{% block description %}Check a CSV or Excel file for problems and find out which preparation steps help. Runs in your browser, so your data stays on your computer.{% endblock %}
 {% block breadcrumb %}Check your data{% endblock %}
 
 {% block content %}
 <section class="card" aria-labelledby="step-file">
   <h1 class="card-title" id="step-file">1. Choose your data</h1>
   <p class="card-body">
-    A CSV with a header row: one row per case, one column per fact, and one
+    A CSV or Excel file with a header row: one row per case, one column per fact, and one
     column you want to predict. The file is read by this page and is never
     uploaded.
   </p>
   <div class="field-row">
-    <label for="csv-file">CSV file (up to 20 MB)</label>
-    <input type="file" id="csv-file" accept=".csv,.tsv,.txt,text/csv">
+    <label for="csv-file">CSV or Excel (up to 20 MB)</label>
+    <input type="file" id="csv-file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,text/csv">
+  </div>
+  <div class="field-row" id="sheet-row" hidden>
+    <label for="sheet">Sheet</label>
+    <select id="sheet"></select>
   </div>
   <p class="row-note">Or try a public dataset:</p>
   <p class="button-row">
@@ -103,6 +107,7 @@
 {% block page_js %}
 <script src="{{ url_for('static', path='js/analysis-common.js') }}"></script>
 <script src="{{ url_for('static', path='js/csv.js') }}"></script>
+<script src="{{ url_for('static', path='js/xlsx.js') }}"></script>
 <script src="{{ url_for('static', path='js/health.js') }}"></script>
 <script src="{{ url_for('static', path='js/report.js') }}"></script>
 <script src="{{ url_for('static', path='js/predict.js') }}"></script>

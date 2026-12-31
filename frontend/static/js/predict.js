@@ -8,15 +8,15 @@ const PREVIEW_ROWS = 10;
 
 /**
  * Read a second file the way the first one was read.
- * Inputs: text - the file; first - the parsed first file; features - the
+ * Inputs: parse - reads the file given {kinds, keepRows}; first - the parsed first file; features - the
  * columns the model uses, [{name, kind}]; targetName - what it predicts.
  * Output: {file, columns} where columns can go to the engine.
  * Raises: an Error worded for the person who chose the file.
  */
-function readNewRows(text, first, features, targetName) {
+async function readNewRows(parse, first, features, targetName) {
   const kinds = Object.fromEntries(first.columns.map((c) => [c.name, c.kind]));
   delete kinds[targetName]; // an old answer, if there is one, is not used
-  const file = parseCsv(text, { kinds, keepRows: true });
+  const file = await parse({ kinds, keepRows: true });
   const missing = features.filter((f) => !file.columns.some((c) => c.name === f.name)).map((f) => f.name);
   if (missing.length) {
     throw new Error(`The file has no column called ${missing.map((n) => `"${n}"`).join(", ")}. It needs the same `
@@ -91,7 +91,10 @@ function predictCard(result, choice, ask) {
     clearChildren(out);
     out.appendChild(paragraph("Predicting...", "caption"));
     try {
-      const { file, columns } = readNewRows(await readText(chosen), state.file, choice.features, target);
+      const { sheets, parse } = await openFile(chosen);
+      // The sheet with the same name as last time, or else the first one.
+      const sheet = sheets.includes(state.file.sheet) ? state.file.sheet : sheets[0];
+      const { file, columns } = await readNewRows((options) => parse(options, sheet), state.file, choice.features, target);
       const answer = await ask(columns);
       clearChildren(out);
       showPredictions(out, { result, file, answer, target, name: chosen.name });

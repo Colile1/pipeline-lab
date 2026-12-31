@@ -15,6 +15,26 @@ about it, and what the model says about new cases. The audience chosen is
 students and researchers with one small dataset. That is a judgement; no users
 have been asked yet.
 
+### Excel files can be opened
+- **Why:** asked for a more useful tool. Many people keep data in Excel and do
+  not know how to save a CSV.
+- **How:** `xlsx.js` reads the cells, dates and sheet names of an `.xlsx` file.
+  With several sheets it starts on the first one that holds a table and lets the
+  visitor choose another. The script then reads the same sheet. Downloads use
+  the number style of the visitor's computer, so they open properly in Excel.
+- **Decided against:** a ready-made library, because the page loads no
+  third-party scripts. Old `.xls` files and files with a password are refused,
+  with the way to fix it.
+- **Checked by:** a workbook saved by Excel itself, with dates, a formula,
+  `#N/A`, blank rows and a hidden sheet. It gives the same columns as a CSV of
+  the same cells.
+
+### The downloaded script copes with TRUE and FALSE columns
+- **Why:** found while testing Excel files. pandas reads such a column as a type
+  that scikit-learn refuses, so the script would have stopped with an error,
+  for a CSV as well.
+- **How:** the script reads categories as text, which is what the page does.
+
 ### Predictions for a second file
 - **Why:** asked for a more useful tool. Until now the last step needed someone
   who could run Python. Now a person who does not write code can use the result.

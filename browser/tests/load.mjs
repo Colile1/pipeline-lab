@@ -5,7 +5,7 @@ import vm from "node:vm";
 const JS = new URL("../../frontend/static/js/", import.meta.url);
 
 export function load(...names) {
-  const context = vm.createContext({ console, URL, URLSearchParams, TextDecoder });
+  const context = vm.createContext({ console, URL, URLSearchParams, TextDecoder, Blob, DecompressionStream, Intl });
   names.forEach((name) => vm.runInContext(fs.readFileSync(new URL(name, JS), "utf8"), context, { filename: name }));
   return context;
 }
