@@ -7,6 +7,28 @@ requested it; "found" means it came up while testing something else.
 To see the exact code for an entry, use the commit id with `git show`. Entries
 without an id are in the commit that added them (`git log -S"entry title"`).
 
+## 1 January 2027: rows that belong together
+
+Many small research files hold several rows for one person. Mixing them lets a
+model recognise the person instead of learning anything true of the next one.
+
+### Keeping groups together: the working part
+- **Why:** this was the largest way left for the site to give a score that is far
+  too good without saying so. Asked for by the author.
+- **How:** rows that share a group are never on both sides of a split, in the
+  rounds or in the rows set aside. The downloaded script does the same. Date
+  order and groups now share one scoring loop, which still uses the engine's
+  pipeline and metrics. Fewer than five groups, or an answer found in only one
+  group, is refused with the reason.
+- **Left out on purpose:** groups and date order at once. Doing both well needs
+  more rows than most small files have.
+- **Checked by:** made-up patients with nothing to learn except who they are. A
+  random forest scored above 0.95 with rows mixed and below 0.65 with patients
+  kept together. The script gives the page's score in four cases.
+- **Learned while testing:** a real pattern scored between 0.76 and 1.0 on the 12
+  patients set aside, depending only on the seed. The page will have to say
+  that a score from few groups is uncertain.
+
 ## 31 December 2026: understanding the answer
 
 The site could check, test, write up and predict. It could not say what the

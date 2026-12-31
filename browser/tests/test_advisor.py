@@ -291,15 +291,16 @@ def test_no_fold_in_date_order_learns_from_a_later_row(drifting, monkeypatch):
     monkeypatch.setattr(advisor, "_fit", lambda X, y, *a, **k: seen.append(X.index.max()) or fit(X, y, *a, **k))
     X, y = drifting[["level", "other"]].copy(), drifting["price"]
     X.loc[:100, "other"] = np.nan  # a column that starts being recorded later
-    scores, _ = advisor._score(X, y, "regression", "logreg", advisor.PLAIN, ordered=True)
-    first_tested = [test[0] for _, test in advisor._in_order(X)]
+    splits = advisor._own_splits(X, y, "regression", ordered=True)
+    scores, _ = advisor._score(X, y, "regression", "logreg", advisor.PLAIN, splits)
+    first_tested = [test[0] for _, test in splits]
     assert len(scores["rmse"]) == advisor.FOLDS
     assert all(last < first for last, first in zip(seen, first_tested))
 
 
 def test_date_order_keeps_the_latest_rows_and_refuses_a_flat_start():
     n = advisor.MAX_ROWS + 500
-    X, y = advisor._sample(pd.DataFrame({"x": np.arange(n, dtype=float)}), pd.Series(np.arange(n)), "regression", True)
+    X, y, _ = advisor._sample(pd.DataFrame({"x": np.arange(n, dtype=float)}), pd.Series(np.arange(n)), "regression", True)
     assert (X["x"].iloc[0], X["x"].iloc[-1], y.iloc[-1]) == (500, n - 1, n - 1)
     flat = pd.DataFrame({"x": np.arange(120.0), "y": ["no"] * 60 + ["yes", "no"] * 30})
     with pytest.raises(advisor.AdvisorError, match="earliest rows all have the same answer"):
@@ -318,4 +319,87 @@ def test_the_script_sorts_by_date_as_the_page_did(drifting, tmp_path, day_first,
     scope = {}
     exec(out["code"], scope)
     assert scope["data"]["day"].tolist() == data["day"].tolist()
+    assert scope["scores"].mean() == pytest.approx(out["models"][0]["final"]["mean"])
+
+
+def clinic(patients=60, visits=6, signal=0.0, seed=4):
+    """Several visits per patient. Without signal, only recognising the patient helps."""
+    rng = np.random.default_rng(seed)
+    who = np.repeat(np.arange(patients), visits)
+    sick = rng.permutation(np.arange(patients) % 2)
+    habit = rng.normal(size=(patients, 3)) + signal * sick[:, None]
+    frame = pd.DataFrame(habit[who] + rng.normal(scale=0.05, size=(len(who), 3)), columns=list("abc"))
+    frame["patient"] = [f"P{w + 1}" for w in who]
+    frame["score"] = habit[who, 0] + rng.normal(scale=0.3, size=len(who))
+    frame["sick"] = np.where(sick[who] == 1, "yes", "no")
+    return frame.sample(frac=1, random_state=seed).reset_index(drop=True)
+
+
+def grouped_request(frame, target, task, models, **extra):
+    features = frame.drop(columns=["patient", *({"score", "sick"} - {target})])
+    return request_from(features, target, task, models, groups=frame["patient"].tolist(), **extra)
+
+
+def test_keeping_patients_together_shows_when_a_model_only_recognises_them():
+    frame = clinic()
+    together = grouped_request(frame, "sick", "classification", ["random_forest"])
+    mixed_up = advisor.run({**together, "groups": None})
+    out = advisor.run(together)
+    assert mixed_up["groups"] is None and mixed_up["holdout"]["recommended"] > 0.95
+    assert out["models"][0]["plain"]["mean"] < 0.65
+    assert out["groups"]["tested"] + out["groups"]["set_aside"] == 60
+    real = advisor.run(grouped_request(clinic(signal=2.0), "sick", "classification", ["random_forest"]))
+    # What is true of new patients still shows. The rounds are used here because the
+    # 12 patients set aside are too few: their score moved from 0.76 to 1.0 with the seed.
+    assert real["models"][0]["plain"]["mean"] > 0.85
+    json.dumps(out)
+
+
+@pytest.mark.parametrize("task,target", [("classification", "sick"), ("regression", "score")])
+def test_no_group_is_ever_on_both_sides(task, target):
+    frame = clinic(patients=45, visits=5)
+    # One patient with far more rows than the others must not upset the split.
+    frame = pd.concat([frame, frame[frame.patient == "P7"].sample(60, replace=True, random_state=1)], ignore_index=True)
+    X, y, who = frame[list("abc")], frame[target], frame["patient"]
+    dev, hold = advisor._set_aside(X, y, task, groups=who)
+    assert not set(who[dev]) & set(who[hold]) and len(dev) + len(hold) == len(frame)
+    assert 0.1 < len(hold) / len(frame) < 0.3
+    splits = advisor._own_splits(X, y, task, groups=who)
+    assert sorted(np.concatenate([test for _, test in splits])) == list(range(len(frame)))
+    assert all(not set(who.iloc[learn]) & set(who.iloc[test]) for learn, test in splits)
+
+
+@pytest.mark.parametrize("groups,labels,message", [
+    (["a", "b", "c", "d"] * 30, ["yes", "no", "no"] * 40, "only 4 groups"),
+    ([f"g{i // 6}" for i in range(120)], ["yes"] * 6 + ["no"] * 114, "'yes' is found in only one group"),
+])
+def test_groups_that_cannot_give_an_honest_score_are_refused(groups, labels, message):
+    frame = pd.DataFrame({"x": np.arange(120.0), "y": labels})
+    with pytest.raises(advisor.AdvisorError, match=message):
+        advisor.run(request_from(frame, "y", "classification", groups=groups))
+
+
+def test_groups_and_date_order_are_not_mixed_and_few_groups_leave_nothing_aside():
+    frame = clinic(patients=8, visits=25)
+    request = grouped_request(frame, "score", "regression", ["logreg"])
+    out = advisor.run(request)
+    assert out["holdout"] is None and out["groups"] == {"tested": 8, "set_aside": 0}
+    with pytest.raises(advisor.AdvisorError, match="not both"):
+        advisor.run({**request, "ordered": True})
+
+
+@pytest.mark.parametrize("task,target,named", [("classification", "sick", True), ("classification", "sick", False),
+                                               ("regression", "score", True), ("regression", "score", False)])
+def test_the_script_keeps_the_same_groups_together(tmp_path, task, target, named):
+    frame = clinic(patients=28, visits=5, signal=1.0)  # under 150 rows, so nothing is set aside
+    if not named:  # numbers sort differently from text, which would change the folds
+        frame["patient"] = [int(p[1:]) for p in frame["patient"]]
+    stray = frame.head(1).assign(patient=None)  # no patient: left out by the page and the script
+    file = pd.concat([frame.astype({"patient": object}), stray]).drop(columns=list({"score", "sick"} - {target}))
+    file.to_csv(tmp_path / "d.csv", index=False)
+    out = advisor.run(grouped_request(frame, target, task, ["logreg"], csv={
+        "filename": str(tmp_path / "d.csv"), "group_column": "patient", "group_is_text": named}))
+    scope = {}
+    exec(out["code"], scope)
+    assert len(scope["X"]) == 140 and "patient" not in scope["X"]
     assert scope["scores"].mean() == pytest.approx(out["models"][0]["final"]["mean"])
