@@ -57,16 +57,18 @@ export async function visit(page, base, say = console.log) {
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${base}check.html`);
-  const rows = Array.from({ length: 120 }, (_, i) => [i % 2 ? "treated" : "home", (i * 37 % 101) / 10, i % 2 ? "yes" : "no"]);
+  const rows = Array.from({ length: 120 }, (_, i) => [i % 2 ? "treated" : "home", `${1 + i % 28}/0${1 + i % 9}/2026`, (i * 37 % 101) / 10, i % 2 ? "yes" : "no"]);
   await page.locator("#csv-file").setInputFiles({ name: "planted.csv", mimeType: "text/csv",
-    buffer: Buffer.from([["outcome", "size", "answer"], ...rows].map((r) => r.join(",")).join("\n")) });
+    buffer: Buffer.from([["outcome", "day", "size", "answer"], ...rows].map((r) => r.join(",")).join("\n")) });
   await page.getByRole("button", { name: 'Leave out "outcome"' }).click();
   assert.doesNotMatch(await page.locator("#health").innerText(), /gives the answer away/);
   await page.getByText("Summary of every column").click();
+  await page.getByRole("button", { name: "Test in date order" }).click();
+  assert.match(await page.locator("#order-note").innerText(), /date order, by "day"/);
   // The browser reports the opening a moment later, so wait for the table itself.
   await page.locator("#summary-table table").first().waitFor();
   assert.match(await page.locator("#summary-table").innerText(), /size[\s\S]*answer/);
-  say("the data check finds a planted problem and removes it when asked");
+  say("the data check finds a planted problem and removes it when asked, and offers date order");
 
   await page.locator("#csv-file").setInputFiles(WORKBOOK);
   await page.getByText("survey.xlsx: 60 rows and 7 columns.").waitFor();

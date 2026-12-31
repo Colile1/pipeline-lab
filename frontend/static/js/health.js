@@ -5,7 +5,8 @@
 // {level, title, why, column?, action?}:
 //   level  "fix"  - scores cannot be trusted until this is dealt with
 //          "look" - may be fine, but the visitor should decide
-//   action "ignore" (leave the column out) or "dedupe" (leave repeats out)
+//   action "ignore" (leave the column out), "dedupe" (leave repeats out) or
+//          "order" (test in the order of this column of dates)
 
 const LEAK_SAMPLE = 5000;      // rows used when looking for a leaked answer
 const LEAK_SHARE = 0.95;       // share of the guessing error one column removes
@@ -16,7 +17,6 @@ const SMALL_GROUP_SHARE = 0.1;
 const FEW_ROWS = 150;          // as HOLDOUT_MIN_ROWS in browser/advisor.py
 const TOO_FEW_ROWS = 40;       // as MIN_ROWS in browser/advisor.py
 const STAND_INS = [-9999, -999, -99, 99, 999, 9999, 99999];
-const DATE = /^(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})([ T]\d{1,2}:\d{2}.*)?$/;
 
 const present = (values) => values.filter((v) => v !== null);
 const quoted = (names) => names.map((n) => `"${n}"`).join(", ");
@@ -222,19 +222,35 @@ function columnFindings(column) {
   return out;
 }
 
-function isDate(column) {
-  const known = present(column.values);
-  return column.kind === "category" && known.length > 0 && known.every((v) => DATE.test(v));
+/** What to say about one column of dates; orderedBy is the one in use, if any. */
+function dateFinding({ name, values }, orderedBy) {
+  const read = readDates(values);
+  if (!read || read.times.every((t) => t === null)) {
+    return { level: "look", column: name, title: `The dates in "${name}" cannot be put in order`,
+      why: "They mix day first and month first, or are not real dates. Write them one way, such as 2026-01-31, to test in date order." };
+  }
+  const [first, last] = dateSpan(read.times);
+  const guess = read.assumed ? " Nothing in the column shows whether the day or the month comes first, so the day was assumed." : "";
+  if (name === orderedBy) {
+    return { level: "look", action: "order", column: name, title: `The test will run in date order, by "${name}"`,
+      why: `The rows run from ${first} to ${last}.${guess} The model learns from earlier rows and is tested on later ones.` };
+  }
+  return { level: "look", action: "order", column: name, title: `The rows have dates: "${name}"`,
+    why: "If you want to predict the future, scores here will be optimistic, because rows are mixed at random "
+      + "and the model learns from later rows as well as earlier ones. Testing in date order avoids that. "
+      + `The dates run from ${first} to ${last}.${guess}` };
 }
 
 /**
  * Look through a parsed file for problems.
  * Inputs: file - from parseCsv; uses - {column: "number"|"category"|"ignore"};
  * targetName, task - what is being predicted; dropRepeats - whether copies
- * are being left out; repeats - from repeatedRows, when already worked out.
+ * are being left out; repeats - from repeatedRows, when already worked out;
+ * orderedBy - the column of dates the test will follow, or null.
  * Output: findings, the most serious first.
  */
-function inspect(file, { uses, targetName, task, dropRepeats = false, repeats = repeatedRows(file.columns) }) {
+function inspect(file, { uses, targetName, task, dropRepeats = false, repeats = repeatedRows(file.columns),
+  orderedBy = null }) {
   const target = file.columns.find((c) => c.name === targetName);
   const answered = target.values.map((v, i) => v !== null && !(dropRepeats && repeats[i]));
   const only = (values) => values.filter((_, i) => answered[i]);
@@ -265,12 +281,7 @@ function inspect(file, { uses, targetName, task, dropRepeats = false, repeats = 
         title: `"${column.name}" is a copy of "${twins.get(key)}"`, why: "The second copy adds nothing." });
     } else twins.set(key, column.name);
   });
-  const dates = file.columns.filter(isDate).map((c) => c.name);
-  if (dates.length) {
-    out.push({ level: "look", title: `The rows have dates: ${quoted(dates)}`,
-      why: "If you want to predict the future, scores here will be optimistic, because rows are mixed at random "
-        + "and the model learns from later rows as well as earlier ones." });
-  }
+  file.columns.filter((c) => c !== target && isDate(c)).forEach((c) => out.push(dateFinding(c, orderedBy)));
   const order = { fix: 0, look: 1 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }

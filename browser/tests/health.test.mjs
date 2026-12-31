@@ -4,7 +4,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { load, plain } from "./load.mjs";
 
-const js = load("csv.js", "health.js");
+const js = load("csv.js", "dates.js", "health.js");
 const count = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 // Repeatable numbers that look random, so a failure can be reproduced.
 const noise = (i, k = 1) => { const x = Math.sin(i * 12.9898 * k + k) * 43758.5453; return x - Math.floor(x); };
@@ -93,6 +93,17 @@ test("finds values that quietly mean something else", () => {
   assert.match(titles(check({ gone: data.a.map((v, i) => (i % 4 ? null : v)), ...data })), /"gone" is 75% empty/);
   assert.match(titles(check({ twin: data.a, ...data })), /"a" is a copy of "twin"/);
   assert.match(titles(check({ day: count(200, (i) => `2026-01-${1 + (i % 28)}`), ...data })), /The rows have dates: "day"/);
+});
+
+test("dates offer a test in date order, say what was read, and are refused when mixed", () => {
+  const data = { a: count(200, (i) => noise(i, 1)), y: count(200, (i) => (noise(i, 2) > 0.5 ? "a" : "b")) };
+  const find = (day, extra) => plain(check({ day: count(200, day), ...data }, extra)).find((f) => f.column === "day" && /date/i.test(f.title));
+  const clear = find((i) => `${1 + (i % 28)}/03/2026`);
+  assert.equal(clear.action, "order");
+  assert.match(clear.why, /from 1 March 2026 to 28 March 2026\.$/);
+  assert.match(find((i) => `0${1 + (i % 9)}/03/2026`).why, /the day was assumed/);
+  assert.equal(find((i) => (i % 2 ? "13/01/2026" : "01/13/2026")).action, undefined);
+  assert.match(find((i) => `${1 + (i % 28)}/03/2026`, { orderedBy: "day" }).title, /will run in date order/);
 });
 
 test("a large file is checked in seconds", () => {

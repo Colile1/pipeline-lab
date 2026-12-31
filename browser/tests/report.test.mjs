@@ -55,6 +55,15 @@ test("the report shows every score and cannot run anything from the file", () =>
   assert.doesNotMatch(html, /undefined|NaN|<script|<[^>]* src=|https?:\/\/(?!colile1)/);
 });
 
+test("a test in date order is never described as mixed", () => {
+  const byDate = { column: "day", span: ["1 March 2025", "9 May 2026"], undated: 2 };
+  const text = js.buildReport(result({ ordered: true }), context({ byDate }));
+  for (const part of ["from 1 March 2025 to 9 May 2026", "two rows without a readable date", "The latest fifth", "forward-chaining folds"]) {
+    assert.ok(text.includes(part), part);
+  }
+  assert.doesNotMatch(text, /shuffled|at random|stratified/);
+});
+
 test("mistakes and columns are in the report", () => {
   const full = result({ importance: [{ name: "<age>", drop: 0.12, spread: 0.01, matters: true }] });
   full.holdout.mistakes = { labels: ["no", "yes"], table: [[30, 3], [8, 20]], pooled_correct: 0 };

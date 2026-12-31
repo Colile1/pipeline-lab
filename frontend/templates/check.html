@@ -94,6 +94,7 @@
     <label class="checkbox-item"><input type="checkbox" name="model" value="gradient_boosting"> Gradient boosting (slowest)</label>
   </fieldset>
   <label class="checkbox-item"><input type="checkbox" id="include-selection"> Also test dropping half of the columns</label>
+  <p class="caption" id="order-note"></p>
   <p class="button-row">
     <button type="button" class="btn-primary" id="start">Run the test</button>
     <button type="button" class="btn-secondary" id="stop" hidden>Stop</button>
@@ -112,6 +113,7 @@
 <script src="{{ url_for('static', path='js/analysis-common.js') }}"></script>
 <script src="{{ url_for('static', path='js/csv.js') }}"></script>
 <script src="{{ url_for('static', path='js/xlsx.js') }}"></script>
+<script src="{{ url_for('static', path='js/dates.js') }}"></script>
 <script src="{{ url_for('static', path='js/health.js') }}"></script>
 <script src="{{ url_for('static', path='js/describe.js') }}"></script>
 <script src="{{ url_for('static', path='js/understand.js') }}"></script>

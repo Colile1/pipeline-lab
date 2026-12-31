@@ -13,6 +13,19 @@ The site could check, test, write up and predict. It could not say what the
 data looks like, which columns matter, where the model goes wrong or whether it
 would work on later data. Those are the questions a supervisor asks.
 
+### The page can test in date order
+- **Why:** the working part needed a way in, and wording that stays true. The
+  report used to say rows were mixed in every case.
+- **How:** a column of dates now gets a "Test in date order" button in the data
+  check. `dates.js` works out from the values whether day or month comes first,
+  says when it had to assume, and refuses a column that mixes the two. The dates
+  it read are shown as a range, so a wrong reading can be seen. Page, report and
+  draft text all describe the test that was run.
+- **Left out on purpose:** comparing with "repeat the last known value". A
+  forecaster should do that, so the page says it does not.
+- **Checked by:** made-up climbing prices in a real browser. Mixed rows gave an
+  error of 1.6; date order gave 54.5 on the same file and model.
+
 ### Testing in date order: the working part
 - **Why:** the site warned that scores on dated rows are too hopeful and then left
   the visitor with no way to do it properly.

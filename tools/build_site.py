@@ -36,7 +36,7 @@ PAGES = {
     "findings": "findings.html", "explorer": "explorer.html",
     "dashboard": "dashboard.html", "guide": "guide.html",
 }
-SCRIPTS = ("common.js", "analysis-common.js", "static-api.js", "home.js", "csv.js", "xlsx.js", "health.js",
+SCRIPTS = ("common.js", "analysis-common.js", "static-api.js", "home.js", "csv.js", "xlsx.js", "dates.js", "health.js",
            "describe.js", "understand.js", "report.js", "predict.js", "check.js", "check-worker.js", "summary.js", "findings.js", "explorer.js", "dashboard.js")
 # The columns the explorer can plot or list. Machine names, paths and
 # configuration text stay out of the public copy.

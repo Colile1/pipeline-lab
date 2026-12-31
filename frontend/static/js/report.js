@@ -4,7 +4,7 @@
 // number comes from the result the page is showing; nothing is worked out
 // again here. `context` is what the visitor chose:
 //   {filename, target, numeric, categorical, leftOut: [name],
-//    copiesLeftOut, findings, summary: [number rows, category rows], verdict, date}
+//    copiesLeftOut, byDate: {column, span, undated} or null, findings, summary: [number rows, category rows], verdict, date}
 
 const METHOD_NAMES = {
   "scaling:standard": "standardisation", "scaling:minmax": "min-max scaling", "scaling:robust": "robust scaling",
@@ -45,15 +45,23 @@ function methodsText(result, context) {
     + `${columns}.`];
   if (context.copiesLeftOut) data.push(`Before this, ${plural(context.copiesLeftOut, "exact copy", "exact copies")} of earlier rows had been removed.`);
   if (context.leftOut.length) data.push(`${sentence(plural(context.leftOut.length, "column was", "columns were"))} left out: ${inWords(context.leftOut)}.`);
-  if (result.rows_used < result.rows_supplied) data.push(`A random sample of ${rows(result.rows_used)} rows was used.`);
+  if (result.rows_used < result.rows_supplied) data.push(result.ordered
+    ? `The most recent ${rows(result.rows_used)} rows were used.` : `A random sample of ${rows(result.rows_used)} rows was used.`);
+  if (result.ordered) {
+    data.push(`Rows were put in date order by "${context.byDate.column}", from ${context.byDate.span.join(" to ")}`
+      + `${context.byDate.undated ? `, after ${plural(context.byDate.undated, "row")} without a readable date had been left out` : ""}.`);
+  }
 
   const design = [];
   if (result.holdout) {
-    design.push(`A fifth of the rows (${rows(result.holdout.rows)}) was set aside at random${classes ? ", stratified by class," : ""} `
+    design.push(result.ordered
+      ? `The latest fifth of the rows (${rows(result.holdout.rows)}) was set aside before any model was compared.`
+      : `A fifth of the rows (${rows(result.holdout.rows)}) was set aside at random${classes ? ", stratified by class," : ""} `
       + "before any model was compared.");
   }
   design.push(`${result.holdout ? "The remaining" : "All"} ${rows(result.rows_tested)} rows were used in `
-    + `${classes ? "stratified " : ""}${words(result.folds)}-fold cross-validation with shuffled rows. The score was the ${metricTerm(result)}.`);
+    + (result.ordered ? `${words(result.folds)} forward-chaining folds, each trained on earlier rows and tested on the rows that came next.`
+      : `${classes ? "stratified " : ""}${words(result.folds)}-fold cross-validation with shuffled rows.`) + ` The score was the ${metricTerm(result)}.`);
   const terms = inWords(scored.map((m) => modelTerm(m.model, result.task)));
   design.push(`${sentence(terms)} ${scored.length === 1 ? "was" : "were"} fitted with the default `
     + `settings of scikit-learn ${result.versions["scikit-learn"]}`
@@ -139,7 +147,7 @@ function buildReport(result, context, chart = "") {
 <p class="note">${escapeHtml(context.filename)}, predicting "${escapeHtml(context.target)}". Made on ${escapeHtml(context.date)} with
 Pipeline Lab (https://colile1.github.io/pipeline-lab/). It holds column names, scores and a few cell values, but no rows from the file.</p>
 <p class="answer">${escapeHtml(context.verdict)}</p>
-${section("Score of the recommendation", h ? htmlTable([{ "Scored on": `${h.rows} rows set aside before testing`,
+${section("Score of the recommendation", h ? htmlTable([{ "Scored on": `${result.ordered ? "the latest " : ""}${h.rows} rows${result.ordered ? "," : ""} set aside before testing`,
     [`Recommended (${unit})`]: fmt(h.recommended, digits), "Same model, plain preparation": fmt(h.plain, digits),
     "Always the same answer": fmt(h.guess, digits) }]) : "<p>Too few rows to set some aside, so the scores below are likely to be optimistic.</p>")}
 ${h && h.mistakes ? section("Where it goes wrong", `<p>${escapeHtml(mistakesText(h, context.target))}</p>`
@@ -160,7 +168,8 @@ ${section("Problems found in the data", context.findings.length ? htmlTable(cont
     Level: f.level === "fix" ? "Fix first" : "Worth a look", Found: f.title, "Why it matters": f.why }))) : "<p>No common problems were found.</p>")}
 ${section("Limits", `<ul><li>This is one dataset. It cannot show that a step works in general.</li>
 <li>Models were not tuned. A tuned model may rank differently.</li>
-<li>Rows were mixed at random. If you want to predict the future from dated rows, expect worse scores.</li>
+<li>${result.ordered ? "Rows were tested in date order. A change after the last date in the file cannot show in these scores."
+    : "Rows were mixed at random. If you want to predict the future from dated rows, expect worse scores."}</li>
 <li>The data check finds problems that show in the file. It cannot tell whether the data is correct or was collected fairly.</li></ul>`)}
 ${section("Code", `<pre>${escapeHtml(result.code)}</pre>`)}
 </body></html>
