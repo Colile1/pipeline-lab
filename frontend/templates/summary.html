@@ -44,7 +44,8 @@
       For every combination of dataset and model, the best and worst scoring
       levels of a factor are compared, and the gap is divided by the baseline
       score so that datasets with different target scales can be averaged
-      together. The table shows the median over 18 datasets. It measures how
+      together. The table shows the median over every dataset with a
+      complete set of scores. It measures how
       much a choice <em>can</em> move the score, not whether any particular
       level is better. Injected-missingness sweeps are excluded, because there
       the missing-data rate is something the experiment set rather than a
@@ -56,11 +57,11 @@
 <div class="card">
   <p class="card-title">Which factors produced a real, tested effect</p>
   <p class="card-body">
-    Of 167 statistical comparisons, 25 survived correction for multiple
-    testing. Most preprocessing choices produced nothing detectable. These
-    two counts come from the full statistical pass recorded in the findings
-    report; the Findings page re-runs the same tests per sweep on demand,
-    because running all of them at once would make this page slow to load.
+    The study's main pass tested 167 combinations of model, measure and
+    experiment. In 31 of them the options differed overall, and 34 individual
+    comparisons survived correction for multiple testing. Most preprocessing
+    choices produced nothing detectable. These counts come from the final
+    report; the Findings page shows the tests for each experiment.
   </p>
   <img class="figure" src="{{ url_for('static', path='figures/fig1_effects_by_factor.png') }}"
        alt="Bar chart of statistical cells tested against cells with a significant
@@ -69,7 +70,9 @@
   <p class="caption">
     Imputation dominates only because it was measured at six different
     missing-data settings, not because it is intrinsically the most important
-    factor.
+    factor. Encoding shows nothing because it was barely tested: 54 of its 64
+    classification cells had no categorical columns to encode. That is an
+    untested question, not evidence that encoding never matters.
   </p>
 </div>
 
@@ -84,9 +87,11 @@
             Logistic regression and SVM improve with standard scaling; the two
             tree ensembles are flat across all scaling choices.">
   <p class="caption">
-    Logistic regression is the only model with a statistically confirmed gain
-    (better on 10 of 11 datasets). Tree ensembles move by hundredths of a
-    percent.
+    With standard scaling, the support vector machine improved on 12 of 16
+    classification datasets, a difference that survived correction (adjusted
+    p = 0.0071). Logistic regression also improved on 12 of 16 but narrowly
+    missed the threshold (adjusted p = 0.0557). Tree ensembles mostly returned
+    identical scores.
   </p>
   <details class="explainer">
     <summary>A case where not scaling silently broke the model</summary>
@@ -122,7 +127,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">Tuning cost two thirds of the compute for one result</p>
+  <p class="card-title">Tuning used the most computing time for the least evidence</p>
   <p class="verdict">
     Budget hyperparameter tuning for gradient boosting. Treat it as optional
     elsewhere.
@@ -136,6 +141,30 @@
     Grid, random and Bayesian search were indistinguishable from each other.
     Note the right panel is in percent error reduced while the other two are
     in F1 points, so bar heights are not comparable between panels.
+  </p>
+</div>
+
+<div class="card">
+  <p class="card-title">What happened when the results were tested again</p>
+  <p class="verdict unclear">
+    Many statistically significant results did not come back. Trust large
+    effects seen on many datasets, and be wary of small ones.
+  </p>
+  <p class="card-subtitle">A different random seed</p>
+  <p class="card-body">
+    The missing-value experiments were repeated with a second random seed.
+    Only 35 percent of the significant comparisons reproduced, and 8 percent
+    survived all three seeds. Widening the experiment from nine datasets to
+    fourteen raised reproduction to 59 percent, so much of the instability came
+    from having too few datasets.
+  </p>
+  <p class="card-subtitle">A prediction made in advance</p>
+  <p class="card-body">
+    The strongest scaling result was turned into a prediction and recorded
+    before five new datasets were scored: standard scaling should improve the
+    support vector machine on at least four of them. It improved three. The
+    prediction was not confirmed. One dataset gained 10.8 percentage points and
+    the other four moved by less than 0.3 in either direction.
   </p>
 </div>
 
@@ -188,7 +217,7 @@
   <p class="card-body">
     The feature-selection results included five cases where the overall test
     was clearly significant but no individual comparison survived. This was
-    not a weak effect. With 7 datasets and 4 options to compare, the smallest
+    not a weak effect. With the 7 datasets and 4 options compared at the time, the smallest
     result the test can possibly produce is already above the threshold for
     significance, so <strong>nothing could have been confirmed regardless of
     how large the real effect was</strong>.
@@ -216,8 +245,9 @@
         other, so the cheapest one is the right one.</li>
   </ul>
   <p class="card-body">
-    Full detail is in the research report, the findings report and the
-    meta-analysis in the project's documentation folder.
+    Full detail, including the process log and the registered prediction, is
+    in the <a href="https://github.com/Colile1/pipeline-lab/tree/master/docs">project's
+    documentation folder</a>.
   </p>
 </div>
 

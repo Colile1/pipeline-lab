@@ -14,21 +14,6 @@ const MODEL_LABEL = {
 
 const FACTOR_ORDER = ["scaling", "encoding", "selection", "tuning"];
 
-function statTile(label, value, note) {
-  const tile = document.createElement("div");
-  tile.className = "stat-tile";
-  const v = document.createElement("div");
-  v.className = "stat-value";
-  v.textContent = value;
-  const l = document.createElement("div");
-  l.className = "stat-label";
-  l.textContent = label;
-  tile.appendChild(v);
-  tile.appendChild(l);
-  if (note) tile.title = note;
-  return tile;
-}
-
 /** Headline counts across the whole programme. */
 function renderTotals(data) {
   const target = document.getElementById("totals");
@@ -99,8 +84,8 @@ function renderSensitivity(data) {
     verdict.textContent =
       "The choice that moves the score most is " + best.factor + ", on "
       + MODEL_LABEL[best.model] + ", at " + best.value.toFixed(2)
-      + " percent. Encoding moves nothing for any model here, and scaling "
-      + "is irrelevant to both tree ensembles.";
+      + " percent. Scaling barely moves either tree ensemble. Read the "
+      + "encoding column as untested: most datasets here have no categories.";
   } else {
     verdict.textContent = "No sensitivity data in the record.";
   }
