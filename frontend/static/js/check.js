@@ -30,7 +30,7 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 // Above this, a score is more often a leaked answer than a good model.
 const TOO_GOOD = 0.99;
 
-const state = { file: null, uses: {}, repeats: [], dropRepeats: false, worker: null, startedAt: 0 };
+const state = { file: null, uses: {}, findings: [], repeats: [], dropRepeats: false, worker: null, startedAt: 0 };
 const CARDS = ["columns-card", "health-card", "evidence-card", "test-card"];
 const byId = (id) => document.getElementById(id);
 const optionName = (choice, option) => OPTION_NAMES[`${choice}:${option}`] || option;
@@ -189,6 +189,7 @@ function drawHealth(choice) {
     uses: state.uses, targetName: choice.target.name, task: choice.task,
     dropRepeats: state.dropRepeats, repeats: state.repeats,
   });
+  state.findings = findings;
   const fixes = findings.filter((f) => f.level === "fix").length;
   const looks = findings.length - fixes;
   const looksText = `${looks} ${looks === 1 ? "thing is" : "things are"} worth a look`;
@@ -362,7 +363,7 @@ function startTest() {
     else {
       setRunning(false);
       if (data.type === "error") showBanner(banner, data.message);
-      else showResult(data.result, choice.target.name);
+      else showResult(data.result, choice);
     }
   };
   state.worker.postMessage({
@@ -428,7 +429,8 @@ function unfinishedNote(best, digits) {
     : "");
 }
 
-function showResult(result, targetName) {
+function showResult(result, choice) {
+  const targetName = choice.target.name;
   const holder = byId("results");
   clearChildren(holder);
   const measure = result.task === "regression" ? "RMSE (average size of the error)" : "macro-F1";
@@ -468,8 +470,10 @@ function showResult(result, targetName) {
       + `of your ${result.rows_supplied.toLocaleString("en-ZA")} rows were picked at random for this test.`, "caption"));
   }
   holder.appendChild(answer);
+  const models = modelsCard(result, measure, digits);
   holder.appendChild(codeCard(result));
-  holder.appendChild(modelsCard(result, measure, digits));
+  holder.appendChild(reportCard(result, choice, verdict.text, models.querySelector("figure")));
+  holder.appendChild(models);
   holder.hidden = false;
   holder.focus({ preventScroll: true });
   holder.scrollIntoView({ block: "start" });
@@ -495,20 +499,51 @@ function codeCard(result) {
   code.textContent = result.code;
   const row = document.createElement("p");
   row.className = "button-row";
+  row.appendChild(button("Download script", () => save(result.code, "pipeline.py", "text/x-python"), "btn-primary"));
+  row.appendChild(copyButton(result.code));
+  row.appendChild(button("Download all results", () => save(JSON.stringify(result, null, 2),
+    "pipeline-lab-results.json", "application/json")));
+  node.appendChild(row);
+  node.appendChild(code);
+  return node;
+}
+
+function copyButton(text) {
   const copy = button("Copy", async () => {
     try {
-      await navigator.clipboard.writeText(result.code);
+      await navigator.clipboard.writeText(text);
       copy.textContent = "Copied";
     } catch {
       copy.textContent = "Select the text and copy it";
     }
   });
-  row.appendChild(button("Download script", () => save(result.code, "pipeline.py", "text/x-python"), "btn-primary"));
+  return copy;
+}
+
+function reportCard(result, choice, verdict, figure) {
+  const numeric = choice.features.filter((c) => c.kind === "number").length;
+  const context = {
+    filename: state.file.filename, target: choice.target.name, verdict, findings: state.findings,
+    numeric, categorical: choice.features.length - numeric,
+    leftOut: state.file.columns.map((c) => c.name)
+      .filter((name) => name !== choice.target.name && state.uses[name] === "ignore"),
+    copiesLeftOut: state.dropRepeats ? state.repeats.filter(Boolean).length : 0,
+    date: new Date().toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }),
+  };
+  const draft = `${methodsText(result, context)}\n\n${resultsText(result, context)}`;
+  const chart = [...figure.querySelectorAll("svg, .chart-key")].map((node) => node.outerHTML).join("");
+  const node = card("Write it up");
+  node.appendChild(paragraph("A report to keep or print, and a draft of the methods and results in words. Check the draft, "
+    + "put it in your own words, and follow your institution's rules on declaring the tools you used.", "card-body"));
+  const row = document.createElement("p");
+  row.className = "button-row";
+  row.appendChild(button("Download report", () =>
+    save(buildReport(result, context, chart), "pipeline-lab-report.html", "text/html"), "btn-primary"));
+  const copy = copyButton(draft);
+  copy.textContent = "Copy the draft text";
   row.appendChild(copy);
-  row.appendChild(button("Download all results", () => save(JSON.stringify(result, null, 2),
-    "pipeline-lab-results.json", "application/json")));
   node.appendChild(row);
-  node.appendChild(code);
+  node.appendChild(explainer("Read the draft text", draft.split("\n\n")));
   return node;
 }
 

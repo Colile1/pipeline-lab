@@ -15,9 +15,28 @@ about it, and what the model says about new cases. The audience chosen is
 students and researchers with one small dataset. That is a judgement; no users
 have been asked yet.
 
+### Report and draft text for a finished test
+- **Why:** asked for a more useful tool. Students and researchers must write up
+  what they did, and that is harder than running it.
+- **How:** `report.js` turns the result already on the page into a report that
+  opens without the internet, and a draft of the methods and results in words.
+  It works nothing out again, so the two cannot disagree. The page and the
+  report both tell the reader to check it, use their own words and follow their
+  institution's rules on declaring tools.
+- **Checked by:** tests that look for each number in the text, a file whose
+  column names contain code, and a real run whose report was opened and read.
+
+### The downloaded script mixes the rows before testing
+- **Why:** found while writing the methods text, which says the rows are mixed.
+  The site did that, but the script did not for number answers. A file sorted by
+  its answer would have scored far worse in the script than on the page.
+- **How:** the script now names its folds, shuffled, with a fixed seed.
+- **Checked by:** a sorted file, which has to score well.
+
 ### Data check when a file opens
-- **Why:** asked for a more useful tool. Most bad results come from the data,
-  and this helps people who never run the test. It needs no download.
+- **Why:** asked for a more useful tool. A problem in the data can make every
+  score misleading, and this helps people who never run the test. It needs no
+  download.
 - **How:** `health.js` looks for columns that give the answer away, copied and
   contradicting rows, small groups, empty and twin columns, numbers stored as
   text, codes such as 999, mixed spellings and dates. Each finding says why it

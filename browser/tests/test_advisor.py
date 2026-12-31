@@ -163,3 +163,15 @@ def test_the_script_leaves_copies_out_only_when_the_visitor_did(mixed, tmp_path,
     scope = {}
     exec(code.split("prepare =")[0], scope)  # only the reading part
     assert len(scope["X"]) == rows
+
+
+def test_the_script_mixes_the_rows_of_a_sorted_file(tmp_path):
+    """Files are often sorted by the answer; unmixed folds would then score badly."""
+    x = np.linspace(0, 1, 300)
+    pd.DataFrame({"x": x, "y": np.sin(6 * x)}).to_csv(tmp_path / "d.csv", index=False)
+    code = advisor.pipeline_code(levels=advisor.PLAIN, model="random_forest", task="regression",
+                                 X=pd.DataFrame({"x": x}), target="y", n_selected=None,
+                                 csv={"filename": str(tmp_path / "d.csv")})
+    scope = {}
+    exec(code, scope)
+    assert scope["scores"].mean() < 0.05

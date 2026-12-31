@@ -401,7 +401,9 @@ def pipeline_code(*, levels: dict, model: str, task: str, X: pd.DataFrame, targe
     heading can never become code.
     """
     roles = column_roles(X)
+    folds = "StratifiedKFold" if task == "classification" else "KFold"
     imports = {("sklearn.compose", "ColumnTransformer"), ("sklearn.pipeline", "Pipeline"),
+               ("sklearn.model_selection", folds),
                ("sklearn.model_selection", "cross_val_score")}
     blocks = []
     if roles.numeric:
@@ -439,7 +441,8 @@ def pipeline_code(*, levels: dict, model: str, task: str, X: pd.DataFrame, targe
         "prepare = ColumnTransformer([", *blocks, "])",
         "pipeline = Pipeline([", *steps, "])", "",
         "# Each fold fits the preparation on its own training rows, so nothing leaks.",
-        f'scores = {sign}cross_val_score(pipeline, X, y, cv=5, scoring="{scoring}")',
+        f"folds = {folds}(n_splits={FOLDS}, shuffle=True, random_state=SEED)",
+        f'scores = {sign}cross_val_score(pipeline, X, y, cv=folds, scoring="{scoring}")',
         f'print(f"{label}: {{scores.mean():.3f}} (spread {{scores.std():.3f}})")', "",
         "pipeline.fit(X, y)  # ready for pipeline.predict(new_rows)", "",
     ]

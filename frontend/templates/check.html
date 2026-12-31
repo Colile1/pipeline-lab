@@ -55,8 +55,8 @@
 <section class="card" id="health-card" aria-labelledby="step-health" hidden>
   <h2 class="card-title" id="step-health" tabindex="-1">3. Problems in the data</h2>
   <p class="card-body">
-    Most poor results come from the data and not from the model. Nothing in
-    your file is changed unless you press a button here.
+    A quick look for things that can make a score misleading. Nothing is left
+    out unless you press a button here, and your file is never changed.
   </p>
   <div id="health"></div>
 </section>
@@ -104,5 +104,6 @@
 <script src="{{ url_for('static', path='js/analysis-common.js') }}"></script>
 <script src="{{ url_for('static', path='js/csv.js') }}"></script>
 <script src="{{ url_for('static', path='js/health.js') }}"></script>
+<script src="{{ url_for('static', path='js/report.js') }}"></script>
 <script src="{{ url_for('static', path='js/check.js') }}"></script>
 {% endblock %}
