@@ -87,12 +87,22 @@ export async function visit(page, base, say = console.log) {
   const predict = card("Predict new rows");
   await predict.getByText("Predicted 60 rows").waitFor({ timeout: 60000 });
   const saved = await download(predict, "Download with predictions");
+  await page.setViewportSize({ width: 375, height: 800 });
+  await fits("results on a phone");
   assert.equal(saved.trim().split("\r\n").length, 61);
   assert.match(saved, /predicted_answer/);
   say("the script, the report and the predictions download");
 
+  await page.getByRole("button", { name: "Keep this result" }).click();
+  await page.reload();
+  const kept = page.locator("#kept-card");
+  assert.match(await kept.innerText(), /survey\.xlsx, predicting "answer"/);
   await page.setViewportSize({ width: 375, height: 800 });
-  await fits("results on a phone");
+  await fits("kept results on a phone");
+  await kept.getByRole("button", { name: "Remove all" }).click();
+  assert.equal(await kept.isVisible(), false);
+  say("a result can be kept, survives a reload and can be removed");
+
   calm("check.html");
 }
 

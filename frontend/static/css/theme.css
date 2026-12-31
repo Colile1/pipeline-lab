@@ -1098,6 +1098,10 @@ a.btn-secondary {
   background: var(--blue);
 }
 
+#kept .check-title {
+  margin-top: 24px;
+}
+
 .size-bar-unsure {
   background: var(--text-muted);
 }

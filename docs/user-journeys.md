@@ -25,9 +25,12 @@ it, and find something worth asking about.
 | Chooses a file | Row and column counts at once | It is an Excel workbook, or a CSV with semicolons and decimal commas | All are read; a broken row is named by number |
 | Picks what to predict | The last column, already selected | An ID column would spoil the result | ID, constant and free-text columns are ignored, with the reason |
 | Reads the data check | Problems, most serious first | One column gives the answer away, and she would not have noticed | It is named, with a button to leave it out |
+| Has rows with dates | An offer to test in date order | Mixed rows make a forecast look far better than it is | Each round learns from earlier rows and is tested on later ones |
 | Reads the evidence | What happened on similar public datasets | Takes an average as a promise | Counts of "helped on 12 of 16", and a note on how to read them |
 | Runs the test | Progress and time left | A 40 MB download on mobile data | The size is stated before she presses the button |
 | Reads the answer | One sentence, then the scores | A lucky result looks like a discovery | The winner is scored on rows set aside at the start |
+| Is asked "which columns matter?" | A bar for each column, and a table of the mistakes | She reads it as cause and effect, or trusts a lucky bar | The page says it shows neither cause nor certainty, and greys the unclear ones |
+| Tries another version of her data | Both results in one table | The best of many tries looks better than it is | A note says so beside the table |
 | Has to write it up | A report, and a draft of her methods section | She submits text she does not understand | She is told to check it, use her own words and follow her institution's rules |
 | Has new cases | Predictions beside her own rows | She trusts every one of them | The test score is shown, and rows unlike the first file are counted |
 

@@ -107,6 +107,21 @@
 </section>
 
 <section id="results" class="result-stack" aria-label="Results" tabindex="-1" hidden></section>
+
+<section class="card" id="kept-card" aria-labelledby="kept-title" hidden>
+  <h2 class="card-title" id="kept-title" tabindex="-1">Results you kept</h2>
+  <p class="card-body">
+    Kept in this browser on this computer: file names, column names and
+    scores, but no rows. Anyone who uses this browser can see them.
+    "Guessing" is the score of always giving the same answer.
+  </p>
+  <p class="card-body">
+    A small difference between two results is often luck. If you try many
+    versions and pick the best one, its score is flattered, so check the
+    choice on new data if you can.
+  </p>
+  <div id="kept"></div>
+</section>
 {% endblock %}
 
 {% block page_js %}
@@ -119,5 +134,6 @@
 <script src="{{ url_for('static', path='js/understand.js') }}"></script>
 <script src="{{ url_for('static', path='js/report.js') }}"></script>
 <script src="{{ url_for('static', path='js/predict.js') }}"></script>
+<script src="{{ url_for('static', path='js/keep.js') }}"></script>
 <script src="{{ url_for('static', path='js/check.js') }}"></script>
 {% endblock %}

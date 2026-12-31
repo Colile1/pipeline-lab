@@ -4,9 +4,10 @@
 
 **Which data preparation steps actually help your model?** Drop in a CSV or
 Excel file and Pipeline Lab checks it for problems, tests the steps on your
-data and tells you which are worth keeping. You get the scikit-learn code, a
-report with a draft of your methods section, and predictions for new rows. It
-runs inside your browser, so the file never leaves your computer.
+data and tells you which are worth keeping. It shows where the model goes wrong
+and which columns it relies on. You get the scikit-learn code, a report with a
+draft of your methods section, and predictions for new rows. It runs inside your
+browser, so the file never leaves your computer.
 
 **[Open the live site](https://colile1.github.io/pipeline-lab/)**. There is
 nothing to install and no account. To see it work without a file of your own,
@@ -99,6 +100,11 @@ research pages, where each dataset is an independent observation.
 best score flatters the result. The winner is therefore scored once more on
 rows that had no part in choosing it, and the site shows that score separately.
 
+**Date order as a choice, not a default.** Mixed rows flatter a model that has to
+predict the future. On a made-up climbing price, one model's error was 1.6 with
+rows mixed and 54.5 in date order. But many files have dates that do not matter
+to the question, so the site explains the difference and lets the visitor choose.
+
 **Mean filling as the baseline, not deleting rows.** Deleting incomplete rows
 looked strong in an early analysis. It was being scored on a smaller, easier
 set of rows. The finding was withdrawn, and the tool avoids the same trap.
@@ -116,8 +122,8 @@ and says so.
 ## What I would build next
 
 - Watch five people use it, then fix what stops them.
-- Let a visitor save a test and return to it later.
-- Use a time-ordered split when the rows have dates.
+- Notice rows that belong together, such as many visits by one patient, and keep
+  each group on one side of the split.
 - Add more recorded datasets with categories, where the evidence is thinnest.
 
 ## Run it yourself
@@ -143,6 +149,7 @@ python -m pytest browser/tests/test_advisor.py    # the recommendation logic
 node --test browser/tests/*.test.mjs              # file reading, data check, report
 python -m pytest browser/tests/test_site.py       # the built site
 node browser/tests/site_smoke.mjs build/site      # every example, end to end
+node browser/tests/visit.mjs build/site           # a visit in a real browser
 cd backend && python -m pytest                    # the app
 ```
 

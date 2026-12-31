@@ -575,6 +575,11 @@ function showResult(result, choice) {
     answer.appendChild(paragraph(`To keep your browser responsive, ${result.rows_used.toLocaleString("en-ZA")} `
       + `of your ${result.rows_supplied.toLocaleString("en-ZA")} rows were used for this test: ${result.ordered ? "the most recent ones" : "a random pick"}.`, "caption"));
   }
+  answer.appendChild(keepButton(() => keptEntry(result, {
+    filename: state.file.filename, target: targetName, columns: choice.features.map((c) => c.name), leftOut: leftOutColumns(targetName),
+    orderedBy: choice.byDate && choice.byDate.column, model: modelName(best.model, result.task),
+    steps: best.final.kept.map((k) => optionName(k.component, k.level)), now: new Date(),
+  })));
   holder.appendChild(answer);
   const models = modelsCard(result, measure, digits);
   holder.appendChild(codeCard(result));
@@ -630,13 +635,15 @@ function copyButton(text) {
   return copy;
 }
 
+const leftOutColumns = (targetName) => state.file.columns.map((c) => c.name)
+  .filter((name) => name !== targetName && state.uses[name] === "ignore");
+
 function reportCard(result, choice, verdict, figure) {
   const numeric = choice.features.filter((c) => c.kind === "number").length;
   const context = {
     filename: state.file.filename, target: choice.target.name, verdict, findings: state.findings, summary: summaryOf(choice), byDate: choice.byDate,
     numeric, categorical: choice.features.length - numeric,
-    leftOut: state.file.columns.map((c) => c.name)
-      .filter((name) => name !== choice.target.name && state.uses[name] === "ignore"),
+    leftOut: leftOutColumns(choice.target.name),
     copiesLeftOut: state.dropRepeats ? state.repeats.filter(Boolean).length : 0,
     date: new Date().toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }),
   };
@@ -719,6 +726,7 @@ document.addEventListener("DOMContentLoaded", () => {
   byId("summary-detail").addEventListener("toggle", drawSummary);
   byId("start").addEventListener("click", startTest);
   byId("stop").addEventListener("click", stopTest);
+  drawKept();
   const wanted = new URLSearchParams(window.location.search).get("example");
   const example = [...document.querySelectorAll(".example")].find((node) => node.dataset.example === wanted);
   if (example) example.click();

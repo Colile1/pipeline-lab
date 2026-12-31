@@ -13,6 +13,19 @@ The site could check, test, write up and predict. It could not say what the
 data looks like, which columns matter, where the model goes wrong or whether it
 would work on later data. Those are the questions a supervisor asks.
 
+### Keep results and compare them
+- **Why:** people test several versions of their data, and each new test wiped the
+  last one off the page.
+- **How:** "Keep this result" saves names, scores and the choices made in this
+  browser. Rows are never saved, nothing is saved without the button, and each
+  entry can be removed. Only results for the same file and answer share a table.
+- **Limit stated on the page:** picking the best of many tries flatters its score.
+- **Changed after looking at it:** the "Remove" buttons were off the right edge,
+  so the table lost a column and shorter headings took the place of long ones.
+- **Checked by:** keeping two results, reloading, removing one and then all, in a
+  real browser. Blocked or damaged storage is tested too.
+- **Also:** the guide, README and user journeys now cover all of this section.
+
 ### The page can test in date order
 - **Why:** the working part needed a way in, and wording that stays true. The
   report used to say rows were mixed in every case.
