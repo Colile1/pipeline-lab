@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { load, plain } from "./load.mjs";
 
-const js = load("analysis-common.js", "report.js");
+const js = load("analysis-common.js", "describe.js", "understand.js", "report.js");
 
 const test1 = (component, level, mean, kept) => ({ component, level, error: null, mean, gain: mean - 0.7, wins: kept ? 5 : 2,
   folds: 5, kept, identical: false, standard_error: 0.01, notes: [] });
@@ -53,6 +53,13 @@ test("the report shows every score and cannot run anything from the file", () =>
   assert.ok(!html.includes("<img") && !html.includes("<b>"));
   for (const number of ["0.811", "0.836", "0.734", "0.351", "0.790", "0.044", "+0.111", "5 of 5"]) assert.ok(html.includes(number), number);
   assert.doesNotMatch(html, /undefined|NaN|<script|<[^>]* src=|https?:\/\/(?!colile1)/);
+});
+
+test("mistakes and columns are in the report", () => {
+  const full = result({ importance: [{ name: "<age>", drop: 0.12, spread: 0.01, matters: true }] });
+  full.holdout.mistakes = { labels: ["no", "yes"], table: [[30, 3], [8, 20]], pooled_correct: 0 };
+  const html = js.buildReport(full, context());
+  for (const part of ["50 of the 61 rows", "20 of 28 (71%)", "&#60;age&#62;", "0.120"]) assert.ok(html.includes(part), part);
 });
 
 test("the summary of the data is in the report", () => {

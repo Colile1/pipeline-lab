@@ -556,6 +556,8 @@ function showResult(result, choice) {
   holder.appendChild(answer);
   const models = modelsCard(result, measure, digits);
   holder.appendChild(codeCard(result));
+  holder.appendChild(mistakesCard(result, targetName));
+  holder.appendChild(importanceCard(result));
   holder.appendChild(reportCard(result, choice, verdict.text, models.querySelector("figure")));
   // A model no better than guessing has nothing to offer on new rows.
   if (verdict.useful) holder.appendChild(predictCard(result, choice, askForPredictions));

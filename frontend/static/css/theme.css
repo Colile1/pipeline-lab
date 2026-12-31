@@ -1091,6 +1091,17 @@ a.btn-secondary {
   text-decoration: none;
 }
 
+/* A bar under a number, sized against the largest in its column. */
+.size-bar {
+  height: 4px;
+  margin-top: 4px;
+  background: var(--blue);
+}
+
+.size-bar-unsure {
+  background: var(--text-muted);
+}
+
 /* Data check: the seriousness in words, then what was found. */
 .check-list {
   list-style: none;

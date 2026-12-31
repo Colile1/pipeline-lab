@@ -13,6 +13,21 @@ The site could check, test, write up and predict. It could not say what the
 data looks like, which columns matter, where the model goes wrong or whether it
 would work on later data. Those are the questions a supervisor asks.
 
+### The page shows where the model goes wrong and which columns matter
+- **Why:** the working part was finished, but nobody could see it. These are the
+  first two questions anyone asks after "how good is it".
+- **How:** `understand.js` draws a table of real answers against predictions, or a
+  chart for number answers, and a bar for each column. Both are in the report.
+  Each opens with one plain sentence. Files too small to set rows aside get a
+  reason, not an empty space.
+- **Changed after looking at it:** the first sentence said the model "relies most
+  on" the columns that passed the test. On the heart example `sex` had a larger
+  but less certain drop than `thal`, so that was not true. It now says "clearly
+  relies on", and uncertain columns have grey bars.
+- **Checked by:** both kinds of example in a real browser, desktop and phone.
+- **Also:** the release check failed once because it read the column summary
+  before the browser had drawn it. The site was fine; the check now waits.
+
 ### Summary of every column
 - **Why:** a table describing the data is usually the first one in a write-up,
   and the site had all the numbers but showed none of them.

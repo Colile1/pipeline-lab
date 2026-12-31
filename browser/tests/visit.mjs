@@ -63,6 +63,8 @@ export async function visit(page, base, say = console.log) {
   await page.getByRole("button", { name: 'Leave out "outcome"' }).click();
   assert.doesNotMatch(await page.locator("#health").innerText(), /gives the answer away/);
   await page.getByText("Summary of every column").click();
+  // The browser reports the opening a moment later, so wait for the table itself.
+  await page.locator("#summary-table table").first().waitFor();
   assert.match(await page.locator("#summary-table").innerText(), /size[\s\S]*answer/);
   say("the data check finds a planted problem and removes it when asked");
 
@@ -75,6 +77,8 @@ export async function visit(page, base, say = console.log) {
   assert.equal(await page.locator("#test-banner").innerText(), "");
   say(`a test on an Excel file finishes: ${await page.locator("#results .verdict").first().innerText()}`);
 
+  // Sixty rows is too few to set any aside, and the page has to say so.
+  assert.match(await card("Which columns matter").innerText(), /too few to set any aside/);
   assert.match(await download(card("The code"), "Download script"), /read_excel\('survey\.xlsx'/);
   assert.match(await download(card("Write it up"), "Download report"), /Draft methods text/);
   await page.locator("#new-rows").setInputFiles(WORKBOOK);

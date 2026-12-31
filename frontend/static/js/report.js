@@ -142,6 +142,11 @@ Pipeline Lab (https://colile1.github.io/pipeline-lab/). It holds column names, s
 ${section("Score of the recommendation", h ? htmlTable([{ "Scored on": `${h.rows} rows set aside before testing`,
     [`Recommended (${unit})`]: fmt(h.recommended, digits), "Same model, plain preparation": fmt(h.plain, digits),
     "Always the same answer": fmt(h.guess, digits) }]) : "<p>Too few rows to set some aside, so the scores below are likely to be optimistic.</p>")}
+${h && h.mistakes ? section("Where it goes wrong", `<p>${escapeHtml(mistakesText(h, context.target))}</p>`
+    + (h.mistakes.points ? "" : htmlTable(mistakesRows(h)))) : ""}
+${result.importance ? section("Which columns matter", `<p>${escapeHtml(importanceText(result.importance))}</p>`
+    + htmlTable(importanceRows(result.importance, result.task)) + `<p class="note">Each column was scrambled ten times in the rows set aside. The
+more the score suffers, the more this model relies on it. It does not show that a column causes the answer.</p>`) : ""}
 ${section("How the models compared", chart + htmlTable(scored.map((m) => ({
     Model: modelTerm(m.model, result.task).replace(/^a /, ""), [`Plain ${unit}`]: fmt(m.plain.mean, digits),
     [`Final ${unit}`]: fmt(m.final.mean, digits), "Standard deviation": fmt(m.final.sd, digits), "Changes kept": kept(m) })))
