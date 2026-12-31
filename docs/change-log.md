@@ -15,6 +15,10 @@ about it, and what the model says about new cases. The audience chosen is
 students and researchers with one small dataset. That is a judgement; no users
 have been asked yet.
 
+### Guide and user journeys brought up to date
+- **Why:** they still described the site before the data check, the report,
+  predictions and Excel files.
+
 ### Excel files can be opened
 - **Why:** asked for a more useful tool. Many people keep data in Excel and do
   not know how to save a CSV.
