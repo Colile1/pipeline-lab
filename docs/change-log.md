@@ -13,6 +13,18 @@ The site could check, test, write up and predict. It could not say what the
 data looks like, which columns matter, where the model goes wrong or whether it
 would work on later data. Those are the questions a supervisor asks.
 
+### Testing in date order: the working part
+- **Why:** the site warned that scores on dated rows are too hopeful and then left
+  the visitor with no way to do it properly.
+- **How:** with rows sorted oldest first, the latest fifth is set aside and each
+  round learns from the past and is tested on what came next. The study's engine
+  only has shuffled rounds and is frozen, so the advisor has its own loop, using
+  the engine's pipeline and metrics. The "same answer every time" score is judged
+  on the same later rows. The downloaded script sorts by date too.
+- **Checked by:** a climbing price, where mixing the rows makes the error look
+  more than three times smaller than it is; a check that no round learns from a
+  later row; and the script giving the page's score for four date styles.
+
 ### The page shows where the model goes wrong and which columns matter
 - **Why:** the working part was finished, but nobody could see it. These are the
   first two questions anyone asks after "how good is it".

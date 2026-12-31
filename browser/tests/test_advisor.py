@@ -265,3 +265,57 @@ def test_mistakes_with_many_classes_and_with_numbers():
     assert np.trace(many["table"]) == 200 and many["pooled_correct"] == 80
     numbers = advisor.describe_mistakes(np.arange(1000.0), np.arange(1000.0) + 2, "regression")
     assert (numbers["typical"], numbers["bias"], len(numbers["points"])) == (2.0, 2.0, 300)
+
+
+@pytest.fixture
+def drifting():
+    """A price that climbs: easy to fill in between known days, hard to carry forward."""
+    rng = np.random.default_rng(5)
+    level = np.cumsum(rng.normal(0.5, 1.0, 400))
+    return pd.DataFrame({"level": level, "other": rng.normal(size=400),
+                         "price": level * 3 + rng.normal(size=400)})
+
+
+def test_date_order_shows_what_mixing_the_rows_hides(drifting):
+    mixed_up = advisor.run(request_from(drifting, "price", "regression", ["random_forest"]))
+    in_order = advisor.run(request_from(drifting, "price", "regression", ["random_forest"], ordered=True))
+    assert in_order["ordered"] and not mixed_up["ordered"]
+    assert in_order["holdout"]["recommended"] > 3 * mixed_up["holdout"]["recommended"]
+    # The rows set aside are the latest fifth, and nothing else.
+    actual = [a for a, _ in in_order["holdout"]["mistakes"]["points"]]
+    assert actual == drifting["price"].tail(80).tolist()
+
+
+def test_no_fold_in_date_order_learns_from_a_later_row(drifting, monkeypatch):
+    seen, fit = [], advisor._fit
+    monkeypatch.setattr(advisor, "_fit", lambda X, y, *a, **k: seen.append(X.index.max()) or fit(X, y, *a, **k))
+    X, y = drifting[["level", "other"]].copy(), drifting["price"]
+    X.loc[:100, "other"] = np.nan  # a column that starts being recorded later
+    scores, _ = advisor._score(X, y, "regression", "logreg", advisor.PLAIN, ordered=True)
+    first_tested = [test[0] for _, test in advisor._in_order(X)]
+    assert len(scores["rmse"]) == advisor.FOLDS
+    assert all(last < first for last, first in zip(seen, first_tested))
+
+
+def test_date_order_keeps_the_latest_rows_and_refuses_a_flat_start():
+    n = advisor.MAX_ROWS + 500
+    X, y = advisor._sample(pd.DataFrame({"x": np.arange(n, dtype=float)}), pd.Series(np.arange(n)), "regression", True)
+    assert (X["x"].iloc[0], X["x"].iloc[-1], y.iloc[-1]) == (500, n - 1, n - 1)
+    flat = pd.DataFrame({"x": np.arange(120.0), "y": ["no"] * 60 + ["yes", "no"] * 30})
+    with pytest.raises(advisor.AdvisorError, match="earliest rows all have the same answer"):
+        advisor.run(request_from(flat, "y", "classification", ordered=True))
+
+
+@pytest.mark.parametrize("day_first,written", [(True, "%d/%m/%Y"), (False, "%m/%d/%Y"), (False, "%Y-%m-%d"),
+                                               (False, "%Y/%m/%d %H:%M")])
+def test_the_script_sorts_by_date_as_the_page_did(drifting, tmp_path, day_first, written):
+    data = drifting.head(140).copy()  # too few to set rows aside, so the page and the script see the same rows
+    data.insert(0, "day", pd.date_range("2025-01-01", periods=140).strftime(written))
+    shuffled = pd.concat([data, data.head(1).assign(day="soon")]).sample(frac=1, random_state=1)
+    shuffled.to_csv(tmp_path / "d.csv", index=False)
+    out = advisor.run(request_from(data.drop(columns="day"), "price", "regression", ordered=True, csv={
+        "filename": str(tmp_path / "d.csv"), "date_column": "day", "day_first": day_first}))
+    scope = {}
+    exec(out["code"], scope)
+    assert scope["data"]["day"].tolist() == data["day"].tolist()
+    assert scope["scores"].mean() == pytest.approx(out["models"][0]["final"]["mean"])

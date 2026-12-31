@@ -2,10 +2,11 @@
 #
 # This file runs in two places: inside a visitor's browser (Pyodide, started
 # by frontend/static/js/check-worker.js) and in ordinary Python, where
-# browser/tests exercises it. It contains no scoring logic of its own. Every
-# score comes from the research engine's evaluate(), so the public tool and
-# the study measure things the same way, with every transform fitted inside
-# the training folds.
+# browser/tests exercises it. Scores come from the research engine's
+# evaluate(), so the public tool and the study measure things the same way,
+# with every transform fitted inside the training folds. The one exception is
+# a test in date order, which the study never needed: _score_in_order() uses
+# the engine's own pipeline and metrics, with folds that never look ahead.
 #
 # How a recommendation is reached:
 #   1. A fifth of the rows is set aside and not looked at again until step 5.
@@ -24,7 +25,7 @@ import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.dummy import DummyClassifier, DummyRegressor
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import TimeSeriesSplit, train_test_split
 
 from piplab.components import encoding
 from piplab.evaluation.metrics import metrics_for
@@ -147,7 +148,9 @@ def run(request: dict, on_progress=None) -> dict:
 
     Inputs: request - {"columns", "target": {"name", "values"}, "task",
     "models", "include_selection", "csv": {"filename", "delimiter",
-    "decimal"}}; on_progress - called with (done, total, label).
+    "decimal"}, "ordered"}; ordered means the rows arrive oldest first and
+    must be tested on later rows only; on_progress - called with (done,
+    total, label).
     Output: a JSON-ready dict; see the keys built at the end.
     Raises: AdvisorError with a reason the page can show as it is.
     """
@@ -163,8 +166,9 @@ def run(request: dict, on_progress=None) -> dict:
     X = build_frame(request["columns"])
     y = _target(request["target"]["values"], task)
     rows_supplied = len(X)
-    X, y = _sample(X, y, task)
-    X_dev, X_hold, y_dev, y_hold = _set_aside(X, y, task)
+    ordered = bool(request.get("ordered"))
+    X, y = _sample(X, y, task, ordered)
+    X_dev, X_hold, y_dev, y_hold = _set_aside(X, y, task, ordered)
     # A column can lose its last value to the split; it cannot be learned from.
     empty = [c for c in X_dev.columns if X_dev[c].isna().all()]
     if empty:
@@ -172,7 +176,7 @@ def run(request: dict, on_progress=None) -> dict:
         X_hold = X_hold.drop(columns=empty) if X_hold is not None else None
     if X_dev.shape[1] == 0:
         raise AdvisorError("No column has any values left to learn from.")
-    _check_rows(X_dev, y_dev, task)
+    _check_rows(X_dev, y_dev, task, ordered)
 
     metric = PRIMARY[task]
     higher = metric != "rmse"
@@ -186,7 +190,8 @@ def run(request: dict, on_progress=None) -> dict:
         if on_progress is not None:
             on_progress(min(state["done"], total), total, label)
 
-    results = [_test_model(X_dev, y_dev, task, m, changes, metric, higher, step) for m in models]
+    results = [_test_model(X_dev, y_dev, task, m, changes, metric, higher, step, ordered)
+               for m in models]
     scored = [r for r in results if r["error"] is None]
     if not scored:
         raise AdvisorError("No model could be scored on this data: " + results[0]["error"])
@@ -204,12 +209,13 @@ def run(request: dict, on_progress=None) -> dict:
         "metric": metric,
         "higher_is_better": higher,
         "folds": FOLDS,
+        "ordered": ordered,
         "rows_supplied": rows_supplied,
         "rows_used": len(X),
         "rows_tested": len(X_dev),
         "columns_dropped": empty,
         "changes": changes,
-        "guess": _guess_score(X_dev, y_dev, task, metric),
+        "guess": _guess_score(X_dev, y_dev, task, metric, ordered),
         "models": results,
         "best_model": best["model"],
         "holdout": _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final),
@@ -268,10 +274,13 @@ def _target(values: list, task: str) -> pd.Series:
         ) from exc
 
 
-def _sample(X: pd.DataFrame, y: pd.Series, task: str) -> tuple[pd.DataFrame, pd.Series]:
+def _sample(X: pd.DataFrame, y: pd.Series, task: str,
+            ordered: bool = False) -> tuple[pd.DataFrame, pd.Series]:
     """Cap the rows so a browser tab stays responsive; the page says so."""
     if len(X) <= MAX_ROWS:
         return X, y
+    if ordered:  # the most recent rows say most about the next ones
+        return X.tail(MAX_ROWS).reset_index(drop=True), y.tail(MAX_ROWS).reset_index(drop=True)
     kept, _ = _split(X, y, task, train_size=MAX_ROWS)
     return X.loc[kept].reset_index(drop=True), y.loc[kept].reset_index(drop=True)
 
@@ -285,16 +294,23 @@ def _split(X, y, task, **size):
         return train_test_split(X.index, random_state=SEED, **size)
 
 
-def _set_aside(X, y, task):
-    """Hold back a fifth of the rows, when there are enough to spare."""
+def _set_aside(X, y, task, ordered=False):
+    """Hold back a fifth of the rows, when there are enough to spare.
+
+    In date order it is the latest fifth.
+    """
     if len(X) < HOLDOUT_MIN_ROWS:
         return X, None, y, None
-    dev, hold = _split(X, y, task, test_size=HOLDOUT_SHARE)
+    if ordered:
+        cut = len(X) - math.ceil(HOLDOUT_SHARE * len(X))
+        dev, hold = X.index[:cut], X.index[cut:]
+    else:
+        dev, hold = _split(X, y, task, test_size=HOLDOUT_SHARE)
     return (X.loc[dev].reset_index(drop=True), X.loc[hold].reset_index(drop=True),
             y.loc[dev].reset_index(drop=True), y.loc[hold].reset_index(drop=True))
 
 
-def _check_rows(X, y, task) -> None:
+def _check_rows(X, y, task, ordered=False) -> None:
     """Refuse data too small to give an honest score, and say why."""
     if len(X) < MIN_ROWS:
         raise AdvisorError(
@@ -309,25 +325,52 @@ def _check_rows(X, y, task) -> None:
                 f"The group '{counts.idxmin()}' has only {counts.min()} rows after some were "
                 f"set aside. Each group needs at least {FOLDS}, one for every round of "
                 "testing. Merge or remove the rare groups and try again.")
+        if ordered and any(y.iloc[learn].nunique() < 2 for learn, _ in _in_order(X)):
+            raise AdvisorError(
+                "The earliest rows all have the same answer, so there is nothing to learn from "
+                "at the start. Test with the rows mixed at random, or start the file later.")
 
 
-def _score(X, y, task, model, levels) -> tuple[dict, list[str]]:
-    """Score one configuration with the research engine."""
+def _in_order(X):
+    """Folds that learn from the past and are tested on what came next."""
+    return TimeSeriesSplit(n_splits=FOLDS).split(X)
+
+
+def _score_in_order(X, y, task, model, levels) -> dict[str, list[float]]:
+    """evaluate() for rows in date order: same pipeline, same metrics."""
+    scorers = metrics_for(task)
+    per_fold: dict[str, list[float]] = {name: [] for name in scorers}
+    for learn, test in _in_order(X):
+        known = X.iloc[learn]
+        # A column can start later than the data does; a fold cannot learn from it yet.
+        known = known.loc[:, known.notna().any()]
+        fitted = _fit(known, y.iloc[learn], task, model, levels, quiet=False)
+        predicted = fitted.predict(X.iloc[test][known.columns])
+        for name, scorer in scorers.items():
+            per_fold[name].append(scorer(y.iloc[test], predicted))
+    return per_fold
+
+
+def _score(X, y, task, model, levels, ordered=False) -> tuple[dict, list[str]]:
+    """Score one configuration. Output: (scores per fold, notes for the reader)."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        result = evaluate(X=X, y=y, task=task, levels=levels, model=model,
-                          seed=SEED, protocol="kfold", cv_k=FOLDS)
+        if ordered:
+            per_fold = _score_in_order(X, y, task, model, levels)
+        else:
+            per_fold = evaluate(X=X, y=y, task=task, levels=levels, model=model,
+                                seed=SEED, protocol="kfold", cv_k=FOLDS).per_fold
     notes = []
     if any("converge" in str(w.message).lower() for w in caught):
         notes.append("did not finish converging")
-    return result.per_fold, notes
+    return per_fold, notes
 
 
-def _test_model(X, y, task, model, changes, metric, higher, step) -> dict:
+def _test_model(X, y, task, model, changes, metric, higher, step, ordered=False) -> dict:
     """Score plain preparation, each single change, then the kept ones together."""
     out = {"model": model, "error": None, "plain": None, "tests": [], "final": None}
     try:
-        per_fold, notes = _score(X, y, task, model, PLAIN)
+        per_fold, notes = _score(X, y, task, model, PLAIN, ordered)
     except Exception as exc:  # one model failing must not lose the others
         out["error"] = f"{type(exc).__name__}: {exc}"
         step(f"{model}: failed")
@@ -343,7 +386,7 @@ def _test_model(X, y, task, model, changes, metric, higher, step) -> dict:
         for level in levels:
             test = {"component": component, "level": level, "error": None}
             try:
-                folds, notes = _score(X, y, task, model, {**PLAIN, component: level})
+                folds, notes = _score(X, y, task, model, {**PLAIN, component: level}, ordered)
                 test.update(compare_folds(plain, folds[metric], higher),
                             mean=float(np.mean(folds[metric])), notes=notes,
                             scores=folds[metric])
@@ -354,14 +397,14 @@ def _test_model(X, y, task, model, changes, metric, higher, step) -> dict:
             out["tests"].append(test)
             step(f"{model}: {component} {level}")
 
-    out["final"] = _combine(X, y, task, model, metric, higher, plain, kept)
+    out["final"] = _combine(X, y, task, model, metric, higher, plain, kept, ordered)
     step(f"{model}: kept changes together")
     for test in out["tests"]:
         test.pop("scores", None)
     return out
 
 
-def _combine(X, y, task, model, metric, higher, plain, kept) -> dict:
+def _combine(X, y, task, model, metric, higher, plain, kept, ordered) -> dict:
     """Decide the final preparation for one model.
 
     Changes that each helped alone may not help together, so the
@@ -374,7 +417,7 @@ def _combine(X, y, task, model, metric, higher, plain, kept) -> dict:
     chosen, scores = {single["component"]: single["level"]}, single["scores"]
     if len(kept) > 1:
         together = {component: test["level"] for component, test in kept.items()}
-        folds, _ = _score(X, y, task, model, {**PLAIN, **together})
+        folds, _ = _score(X, y, task, model, {**PLAIN, **together}, ordered)
         if compare_folds(scores, folds[metric], higher)["gain"] > 0:
             chosen, scores = together, folds[metric]
     return {"levels": {**PLAIN, **chosen},
@@ -382,10 +425,12 @@ def _combine(X, y, task, model, metric, higher, plain, kept) -> dict:
             "mean": float(np.mean(scores)), "sd": float(np.std(scores, ddof=1))}
 
 
-def _fit(X, y, task, model, levels):
-    """Fit one pipeline on every development row."""
+def _fit(X, y, task, model, levels, quiet=True):
+    """Fit one pipeline on the rows given. quiet hides scikit-learn's warnings."""
     pipeline = build_pipeline(levels=levels, model=model, roles=column_roles(X),
                               task=task, seed=SEED)
+    if not quiet:
+        return pipeline.fit(X, y)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return pipeline.fit(X, y)
@@ -396,8 +441,14 @@ def _guess(task):
             else DummyRegressor(strategy="mean"))
 
 
-def _guess_score(X, y, task, metric) -> float:
+def _guess_score(X, y, task, metric, ordered=False) -> float:
     """Score of always giving the same answer: the floor a model must beat."""
+    if ordered:  # judged like the models, on rows later than those it learned from
+        scores = []
+        for learn, test in _in_order(X):
+            guess = _guess(task).fit(np.zeros((len(learn), 1)), y.iloc[learn])
+            scores.append(metrics_for(task)[metric](y.iloc[test], guess.predict(np.zeros((len(test), 1)))))
+        return float(np.mean(scores))
     predictions = _guess(task).fit(np.zeros((len(y), 1)), y).predict(np.zeros((len(y), 1)))
     return metrics_for(task)[metric](y, predictions)
 
@@ -507,7 +558,8 @@ def pipeline_code(*, levels: dict, model: str, task: str, X: pd.DataFrame, targe
     heading can never become code.
     """
     roles = column_roles(X)
-    folds = "StratifiedKFold" if task == "classification" else "KFold"
+    when = csv.get("date_column")
+    folds = "TimeSeriesSplit" if when else "StratifiedKFold" if task == "classification" else "KFold"
     imports = {("sklearn.compose", "ColumnTransformer"), ("sklearn.pipeline", "Pipeline"),
                ("sklearn.model_selection", folds),
                ("sklearn.model_selection", "cross_val_score")}
@@ -526,7 +578,7 @@ def pipeline_code(*, levels: dict, model: str, task: str, X: pd.DataFrame, targe
 
     # Categories are read as text, as the page does; TRUE/FALSE would otherwise fail to encode.
     read = [repr(csv.get("filename") or "your-data.csv"), 'na_values=["?"]',
-            "dtype=dict.fromkeys(CATEGORY, str)"]
+            f"dtype=dict.fromkeys(CATEGORY{' + [DATE]' if when and not csv.get('sheet') else ''}, str)"]
     excel = csv.get("sheet")
     if excel:
         read.append(f"sheet_name={excel!r}")
@@ -550,15 +602,23 @@ def pipeline_code(*, levels: dict, model: str, task: str, X: pd.DataFrame, targe
         "SEED = 671",
         f"TARGET = {target!r}",
         f"NUMERIC = {roles.numeric!r}",
-        f"CATEGORY = {roles.categorical!r}", "",
+        f"CATEGORY = {roles.categorical!r}",
+        *([f"DATE = {when!r}"] if when else []), "",
         f"data = pd.read_{'excel' if excel else 'csv'}({', '.join(read)}){repeats}.dropna(subset=[TARGET])",
         # Excel often holds numbers that were typed as text.
         *(["data[NUMERIC] = data[NUMERIC].apply(pd.to_numeric)"] if excel and roles.numeric else []),
+        *([
+            "# Oldest rows first; rows without a readable date are left out.",
+            f'when = pd.to_datetime(data[DATE], format="mixed", dayfirst={bool(csv.get("day_first"))}, errors="coerce")',
+            'data = data.loc[when.dropna().sort_values(kind="stable").index]',
+        ] if when else []),
         "X, y = data[NUMERIC + CATEGORY], data[TARGET]", "",
         "prepare = ColumnTransformer([", *blocks, "])",
         "pipeline = Pipeline([", *steps, "])", "",
         "# Each fold fits the preparation on its own training rows, so nothing leaks.",
-        f"folds = {folds}(n_splits={FOLDS}, shuffle=True, random_state=SEED)",
+        *(["# Every fold learns from the past and is tested on the rows that came next.",
+           f"folds = {folds}(n_splits={FOLDS})"] if when else
+          [f"folds = {folds}(n_splits={FOLDS}, shuffle=True, random_state=SEED)"]),
         f'scores = {sign}cross_val_score(pipeline, X, y, cv=folds, scoring="{scoring}")',
         f'print(f"{label}: {{scores.mean():.3f}} (spread {{scores.std():.3f}})")', "",
         "pipeline.fit(X, y)  # ready for pipeline.predict(new_rows)", "",
