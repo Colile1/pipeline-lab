@@ -20,8 +20,9 @@ would work on later data. Those are the questions a supervisor asks.
   browser. Rows are never saved, nothing is saved without the button, and each
   entry can be removed. Only results for the same file and answer share a table.
 - **Limit stated on the page:** picking the best of many tries flatters its score.
-- **Changed after looking at it:** the "Remove" buttons were off the right edge,
-  so the table lost a column and shorter headings took the place of long ones.
+- **Changed after looking at it:** the "Remove" buttons were off the right edge.
+  The first fix, shorter headings, was not enough and was public briefly. Two
+  columns are now gone, and the release visit checks that the table fits.
 - **Checked by:** keeping two results, reloading, removing one and then all, in a
   real browser. Blocked or damaged storage is tested too.
 - **Also:** the guide, README and user journeys now cover all of this section.

@@ -17,7 +17,8 @@ test("an entry holds names and scores, and says which rows the score came from",
   const entry = plain(js.keptEntry(result(), context()));
   assert.deepEqual([entry.score, entry.guess, entry.unseen], [0.836, 0.351, 61]);
   const small = js.keptEntry(result({ holdout: null }), context());
-  assert.deepEqual([small.score, small.guess, js.keptRow(small)["Scored on"]], [0.8, 0.3, "test rounds"]);
+  assert.deepEqual([small.score, small.guess, js.keptRow(small).Rows], [0.8, 0.3, 303]);
+  assert.equal(js.keptRow(entry).Rows, "303, 61 unseen");
   assert.equal(js.keptRow(entry).Recommended, "Support vector machine, standard scaling");
 });
 

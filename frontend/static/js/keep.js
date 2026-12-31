@@ -64,9 +64,9 @@ function keptRow(entry) {
     Kept: new Date(entry.kept).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
     Recommended: [entry.model, ...entry.steps].join(", "),
     "Left out": entry.leftOut.join(", ") || "none",
-    Rows: entry.rows, Order: entry.orderedBy ? `by ${entry.orderedBy}` : "mixed",
-    [entry.metric === "rmse" ? "RMSE (lower is better)" : "F1 (higher is better)"]: fmt(entry.score, digits),
-    Guessing: fmt(entry.guess, digits), "Scored on": entry.unseen ? `${entry.unseen} unseen` : "test rounds",
+    Rows: entry.unseen ? `${entry.rows}, ${entry.unseen} unseen` : entry.rows, Order: entry.orderedBy ? `by ${entry.orderedBy}` : "mixed",
+    [entry.metric === "rmse" ? "RMSE" : "Macro-F1"]: fmt(entry.score, digits),
+    Guessing: fmt(entry.guess, digits),
   };
 }
 
@@ -93,7 +93,7 @@ function drawKept() {
     document.getElementById("kept-title").focus(); // the button is gone, so give the keyboard a place to be
   };
   keptGroups(entries).forEach((group) => {
-    holder.appendChild(heading(`${group[0].file}, predicting "${group[0].target}"`, 3, "check-title"));
+    holder.appendChild(heading(`${group[0].file}, predicting "${group[0].target}". ${group[0].higher ? "Higher" : "Lower"} is better.`, 3, "check-title"));
     const table = buildTable(group.map((entry) => ({ ...keptRow(entry), Remove: "" })));
     table.querySelectorAll("tbody tr").forEach((tr, i) => {
       const remove = button("Remove", () => change(entries.filter((e) => e !== group[i])));

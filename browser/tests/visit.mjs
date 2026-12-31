@@ -99,6 +99,9 @@ export async function visit(page, base, say = console.log) {
   assert.match(await kept.innerText(), /survey\.xlsx, predicting "answer"/);
   await page.setViewportSize({ width: 375, height: 800 });
   await fits("kept results on a phone");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const hidden = await kept.locator(".table-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
+  assert.ok(hidden <= 0, `the kept table hides its last ${hidden} px on a desktop`);
   await kept.getByRole("button", { name: "Remove all" }).click();
   assert.equal(await kept.isVisible(), false);
   say("a result can be kept, survives a reload and can be removed");
