@@ -28,11 +28,18 @@ function plainMetric(metric) {
   return METRIC_WORDS[metric] || metric;
 }
 
+/** Did the options differ? With two options the one comparison decides. */
+function optionsDiffer(finding) {
+  return finding.friedman
+    ? finding.friedman.significant
+    : finding.comparisons.some((c) => c.rejected);
+}
+
 /** The headline sentence: what this finding says, in one line. */
 function verdictLine(finding) {
   const comp = COMPONENT_WORDS[finding.component] || finding.component;
   const model = finding.model ? `for ${finding.model}` : "";
-  if (!finding.friedman.significant) {
+  if (!optionsDiffer(finding)) {
     return `No reliable difference between the ${finding.component} options `
       + `${model}, measured on ${finding.n_datasets} datasets.`;
   }
@@ -47,7 +54,7 @@ function verdictLine(finding) {
 }
 
 function verdictClass(finding) {
-  if (!finding.friedman.significant) return "verdict null";
+  if (!optionsDiffer(finding)) return "verdict null";
   if (finding.comparisons.some((c) => c.rejected)) return "verdict positive";
   return "verdict unclear";
 }
@@ -106,9 +113,10 @@ function powerWarning(finding) {
   box.appendChild(paragraph(
     `Not enough datasets to decide. With ${power.n_datasets} datasets the `
     + `smallest p-value this test can possibly produce is `
-    + `${fmt(power.wilcoxon_floor, 5)}, and after correcting for `
-    + `${power.n_comparisons} comparisons it would need to be below `
-    + `${fmt(power.holm_bar, 5)}. Nothing here can be declared real `
+    + `${fmt(power.wilcoxon_floor, 5)}, and `
+    + (power.n_comparisons > 1
+      ? `after correcting for ${power.n_comparisons} comparisons ` : "")
+    + `it would need to be below ${fmt(power.holm_bar, 5)}. Nothing here can be declared real `
     + `however large the difference. Read the "typical change" and `
     + `"datasets it helped" columns instead of the verdicts, and treat `
     + `${power.datasets_needed} datasets as the minimum for a decision.`));
@@ -130,40 +138,46 @@ function findingCard(finding) {
   verdict.textContent = verdictLine(finding);
   card.appendChild(verdict);
 
-  if (finding.reference_note) {
-    // The comparison is not against the study's usual baseline. Say so
-    // before the numbers, so nobody reads the table as "versus doing
-    // nothing".
+  // Anything unusual about the comparison is said before the numbers, so
+  // nobody reads the table as the study's ordinary "versus doing nothing".
+  [finding.registered_note, finding.reference_note].filter(Boolean).forEach((text) => {
     const note = document.createElement("div");
     note.className = "banner banner-info";
-    note.appendChild(paragraph(finding.reference_note));
+    note.appendChild(paragraph(text));
     card.appendChild(note);
-  }
+  });
 
   const warning = powerWarning(finding);
   if (warning) card.appendChild(warning);
 
-  if (finding.friedman.significant && finding.comparisons.length) {
+  if (finding.comparisons.length) {
     card.appendChild(comparisonTable(finding));
   } else if (finding.skipped_reason) {
     card.appendChild(paragraph(finding.skipped_reason, "muted"));
   }
 
   // --- layer 2: how this was decided
-  card.appendChild(explainer("How was this decided?", [
+  const pMeaning =
+    "A p-value is the chance of seeing a pattern this strong if the "
+    + "options were really identical. Small means the pattern is hard to "
+    + "explain as luck. It does not say how big the difference is, which "
+    + "is why the size of the change is always shown next to it.";
+  card.appendChild(explainer("How was this decided?", finding.friedman ? [
     "Two steps, in order. First one test asks whether the options differ "
     + "at all. Only if that says yes is each option compared against the "
     + "baseline individually. Checking every pair without that first "
     + "step would find 'differences' by chance alone.",
     `The overall test here gave p = ${fmt(finding.friedman.p_value, 5)}, `
     + `which is ${pInWords(finding.friedman.p_value)}.`,
-    "A p-value is the chance of seeing a pattern this strong if the "
-    + "options were really identical. Small means the pattern is hard to "
-    + "explain as luck. It does not say how big the difference is, which "
-    + "is why the size of the change is always shown next to it.",
+    pMeaning,
     "Because several options are compared at once, the p-values are "
     + "adjusted upward (the Holm correction). Testing four things gives "
     + "four chances to be fooled, and the adjustment prices that in.",
+  ] : [
+    "Only two options were run, so there is one comparison to make: a "
+    + "Wilcoxon signed-rank test over the datasets, "
+    + (finding.sides === 1 ? "one-sided." : "two-sided."),
+    pMeaning,
   ]));
 
   // --- layer 3: what was measured, and what was left out
@@ -205,7 +219,7 @@ function findingCard(finding) {
 
 function verdictPractical(finding) {
   const comp = COMPONENT_WORDS[finding.component] || finding.component;
-  if (!finding.friedman.significant) {
+  if (!optionsDiffer(finding)) {
     return `On this evidence, ${comp} did not reliably change the result `
       + `for this model. That is a useful finding rather than a failed `
       + `experiment: it suggests effort is better spent elsewhere, and a `

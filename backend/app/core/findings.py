@@ -3,7 +3,9 @@
 # The dashboard shows means, which answer "what happened". This module
 # answers "is it real", by running the same framework the engine's own
 # analyse.py uses: Friedman across a component's levels, then
-# baseline-referenced Wilcoxon with Holm, effect sizes always.
+# baseline-referenced Wilcoxon with Holm, effect sizes always. Friedman
+# needs three options; with exactly two there is one comparison to make,
+# so a single Wilcoxon test is the whole analysis.
 #
 # Two guards matter more than the arithmetic, because both were found by
 # running real sweeps rather than by reasoning:
@@ -43,17 +45,17 @@ def scipy_available() -> bool:
     return _scipy_stats is not None
 
 
-def wilcoxon_floor(n_pairs: int) -> float:
-    """Smallest two-sided Wilcoxon p attainable with n pairs."""
+def wilcoxon_floor(n_pairs: int, sides: int = 2) -> float:
+    """Smallest Wilcoxon p attainable with n pairs."""
     if n_pairs < 1:
         return 1.0
-    return min(1.0, 2.0 / (2 ** n_pairs))
+    return min(1.0, sides / (2 ** n_pairs))
 
 
-def datasets_needed(threshold: float) -> int | None:
+def datasets_needed(threshold: float, sides: int = 2) -> int | None:
     """Smallest n whose floor clears a threshold."""
     for n in range(2, 64):
-        if wilcoxon_floor(n) <= threshold:
+        if wilcoxon_floor(n, sides) <= threshold:
             return n
     return None
 
@@ -146,6 +148,20 @@ INJECTED_NOTE = (
 )
 
 
+# Sweeps whose test was fixed in writing before the data were scored. The
+# registration (docs/PREREGISTRATION-HELDOUT.md) names a one-sided test, so
+# the dashboard must run that one and not its usual two-sided test.
+REGISTERED_ONE_SIDED = {
+    "heldout_scaling_confirmation": (
+        "This experiment was a prediction, written down before any of these "
+        "datasets had been scored: standard scaling would raise the accuracy "
+        "of the support vector machine. The test is one-sided because the "
+        "prediction named a direction. Random forest is the control, and "
+        "macro-F1 is shown for completeness; neither was the prediction."
+    ),
+}
+
+
 def reference_for(component: str, rows: list[dict]) -> tuple[str | None, tuple, str]:
     """Decide the reference level for a sweep.
 
@@ -211,8 +227,13 @@ def analyse(config_name: str, metric: str, task_type: str,
     scores = _paired_scores(rows, component, ordered, metric, datasets)
     higher_is_better = catalogue.METRICS[metric]
 
-    columns = [scores[lv] for lv in ordered]
-    friedman_stat, friedman_p = _scipy_stats.friedmanchisquare(*columns)
+    friedman = None
+    if len(ordered) > 2:
+        statistic, p_value = _scipy_stats.friedmanchisquare(*(scores[lv] for lv in ordered))
+        friedman = {"statistic": statistic, "p_value": p_value,
+                    "significant": bool(p_value < alpha)}
+    registered_note = REGISTERED_ONE_SIDED.get(config_name, "")
+    sides = 1 if registered_note else 2
 
     result = {
         "available": True,
@@ -223,6 +244,8 @@ def analyse(config_name: str, metric: str, task_type: str,
         "uses_declared_baseline": baseline == declared_baseline,
         "excluded_levels": list(excluded),
         "reference_note": reference_note,
+        "registered_note": registered_note,
+        "sides": sides,
         "metric": metric,
         "task_type": task_type,
         "model": model,
@@ -230,27 +253,26 @@ def analyse(config_name: str, metric: str, task_type: str,
         "dropped_datasets": dropped,
         "n_datasets": len(datasets),
         "higher_is_better": higher_is_better,
-        "friedman": {
-            "statistic": friedman_stat,
-            "p_value": friedman_p,
-            "significant": bool(friedman_p < alpha),
-        },
+        "friedman": friedman,
         "alpha": alpha,
         "comparisons": [],
         "skipped_reason": "",
         "power": {},
     }
 
-    if friedman_p >= alpha:
+    if friedman and not friedman["significant"]:
         result["skipped_reason"] = (
             f"The overall test found no difference between the "
-            f"{component} options (p = {friedman_p:.4g}). Comparing them "
+            f"{component} options (p = {friedman['p_value']:.4g}). Comparing them "
             f"one by one now would inflate the chance of a false positive, "
             f"so the framework stops here."
         )
         return result
 
     contrasts = [lv for lv in ordered if lv != baseline]
+    # "Better" is a higher score or a lower error, depending on the metric.
+    better = "greater" if higher_is_better else "less"
+    alternative = better if sides == 1 else "two-sided"
     raw, effects = [], []
     for level in contrasts:
         pairs = [
@@ -261,7 +283,7 @@ def analyse(config_name: str, metric: str, task_type: str,
             effects.append(_effect(scores[baseline], scores[level], higher_is_better))
             continue
         _, p = _scipy_stats.wilcoxon(
-            [a for a, _ in pairs], [b for _, b in pairs]
+            [a for a, _ in pairs], [b for _, b in pairs], alternative=alternative
         )
         raw.append(float(p))
         effects.append(_effect(scores[baseline], scores[level], higher_is_better))
@@ -280,7 +302,7 @@ def analyse(config_name: str, metric: str, task_type: str,
 
     # The power verdict: can ANY comparison be rejected at this n?
     k = len(contrasts)
-    floor = wilcoxon_floor(len(datasets))
+    floor = wilcoxon_floor(len(datasets), sides)
     bar = alpha / k if k else alpha
     result["power"] = {
         "n_datasets": len(datasets),
@@ -288,7 +310,7 @@ def analyse(config_name: str, metric: str, task_type: str,
         "wilcoxon_floor": floor,
         "holm_bar": bar,
         "underpowered": floor > bar,
-        "datasets_needed": datasets_needed(bar),
+        "datasets_needed": datasets_needed(bar, sides),
     }
     return result
 

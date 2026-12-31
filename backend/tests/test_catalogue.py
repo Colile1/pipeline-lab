@@ -300,3 +300,32 @@ def test_an_ordinary_sweep_reports_that_it_uses_the_declared_baseline():
     assert result["uses_declared_baseline"]
     assert result["reference_note"] == ""
     assert result["excluded_levels"] == []
+
+
+@record_exists
+@needs_scipy
+def test_the_registered_prediction_is_tested_exactly_as_registered():
+    """Two options, so Friedman cannot run; numbers from heldout_test.py."""
+    def heldout(model):
+        return findings.analyse("heldout_scaling_confirmation", "accuracy_mean",
+                                "classification", model)
+
+    svm = heldout("svm")
+    assert svm["available"] and svm["friedman"] is None and svm["registered_note"]
+    (only,) = svm["comparisons"]
+    assert only["p_value"] == pytest.approx(0.3125)
+    assert (only["effect"]["n_improved"], only["effect"]["n_worsened"]) == (3, 2)
+    assert not only["rejected"]
+    assert not svm["power"]["underpowered"], "a one-sided test can reject at five datasets"
+    (control,) = heldout("random_forest")["comparisons"]
+    assert control["p_value"] == pytest.approx(0.6875)
+
+
+@record_exists
+@needs_scipy
+def test_every_recorded_sweep_can_be_opened_on_the_findings_page():
+    """A two-option sweep once crashed the page; no test opened them all."""
+    names = [sweep["config_name"] for sweep in catalogue.sweeps()]
+    assert names
+    for name in names:
+        findings.headline(name)
