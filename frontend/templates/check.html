@@ -52,8 +52,17 @@
   </details>
 </section>
 
+<section class="card" id="health-card" aria-labelledby="step-health" hidden>
+  <h2 class="card-title" id="step-health" tabindex="-1">3. Problems in the data</h2>
+  <p class="card-body">
+    Most poor results come from the data and not from the model. Nothing in
+    your file is changed unless you press a button here.
+  </p>
+  <div id="health"></div>
+</section>
+
 <section class="card" id="evidence-card" aria-labelledby="step-evidence" hidden>
-  <h2 class="card-title" id="step-evidence">3. What the recorded experiments suggest</h2>
+  <h2 class="card-title" id="step-evidence">4. What the recorded experiments suggest</h2>
   <p class="card-body">
     Before testing anything on your data, this is what happened on public
     datasets with the same kind of answer. "Like yours" means the five
@@ -63,7 +72,7 @@
 </section>
 
 <section class="card" id="test-card" aria-labelledby="step-test" hidden>
-  <h2 class="card-title" id="step-test">4. Test it on your data</h2>
+  <h2 class="card-title" id="step-test">5. Test it on your data</h2>
   <p class="card-body">
     Each model is scored with plain preparation, then again with one thing
     changed at a time. The first test downloads about 40 MB of tools, which
@@ -94,5 +103,6 @@
 {% block page_js %}
 <script src="{{ url_for('static', path='js/analysis-common.js') }}"></script>
 <script src="{{ url_for('static', path='js/csv.js') }}"></script>
+<script src="{{ url_for('static', path='js/health.js') }}"></script>
 <script src="{{ url_for('static', path='js/check.js') }}"></script>
 {% endblock %}

@@ -7,6 +7,30 @@ requested it; "found" means it came up while testing something else.
 To see the exact code for an entry, use the commit id with `git show`. Entries
 without an id are in the commit that added them (`git log -S"entry title"`).
 
+## 31 December 2026: more useful to someone with a dataset
+
+The site answered "which steps help?", and the answer is often "none". People
+with a dataset also need to know whether the data is sound, what to write
+about it, and what the model says about new cases. The audience chosen is
+students and researchers with one small dataset. That is a judgement; no users
+have been asked yet.
+
+### Data check when a file opens
+- **Why:** asked for a more useful tool. Most bad results come from the data,
+  and this helps people who never run the test. It needs no download.
+- **How:** `health.js` looks for columns that give the answer away, copied and
+  contradicting rows, small groups, empty and twin columns, numbers stored as
+  text, codes such as 999, mixed spellings and dates. Each finding says why it
+  matters. Buttons leave out a column or the copies, and nothing changes
+  without one. The downloaded script leaves copies out too when asked.
+- **Checked by:** planted problems in test files, no false alarm about leaked
+  answers on the three examples, and the original horse data from OpenML.
+- **Found on the way:** the note beside the horse example said its lesion codes
+  are zero "exactly when there is no lesion". They are not: 65 of the 67 horses
+  with a zero code had no lesion, but so did 71 others. The note is corrected.
+  Removing those columns stands, because they are recorded after the diagnosis.
+- **Limit:** only a column that gives away nearly the whole answer is reported.
+
 ## 31 December 2026: launch as a public site
 
 The starting point is the tag `submission-2026`, the version handed in.

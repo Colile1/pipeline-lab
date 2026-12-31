@@ -12,6 +12,6 @@ Repository.
 
 The five columns removed from the horse data are `outcome`,
 `site_of_lesion`, `type_of_lesion`, `subtype_of_lesion` and
-`pathology_cp_data`. They are recorded after the diagnosis, and the lesion
-codes are zero exactly when there is no lesion, so leaving them in would
-hand the model the answer.
+`pathology_cp_data`. They are recorded after the diagnosis, so they would not be
+known when a prediction is needed. The lesion codes also give away part of
+the answer: 65 of the 67 horses with a zero site code had no surgical lesion.

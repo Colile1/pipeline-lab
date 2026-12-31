@@ -152,3 +152,14 @@ def test_a_model_that_stops_early_is_reported_and_scaling_lets_it_finish():
     assert model["plain"]["notes"]
     standard = next(t for t in model["tests"] if t["level"] == "standard")
     assert not standard["notes"]
+
+
+@pytest.mark.parametrize("left_out,rows", [(True, 300), (False, 310)])
+def test_the_script_leaves_copies_out_only_when_the_visitor_did(mixed, tmp_path, left_out, rows):
+    pd.concat([mixed, mixed.tail(10)]).to_csv(tmp_path / "d.csv", index=False)
+    code = advisor.pipeline_code(levels=advisor.PLAIN, model="logreg", task="classification",
+                                 X=mixed.drop(columns="answer"), target="answer", n_selected=None,
+                                 csv={"filename": str(tmp_path / "d.csv"), "drop_repeats": left_out})
+    scope = {}
+    exec(code.split("prepare =")[0], scope)  # only the reading part
+    assert len(scope["X"]) == rows

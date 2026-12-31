@@ -421,6 +421,7 @@ def pipeline_code(*, levels: dict, model: str, task: str, X: pd.DataFrame, targe
         read.append(f"sep={csv['delimiter']!r}")
     if csv.get("decimal", ".") != ".":
         read.append(f"decimal={csv['decimal']!r}")
+    repeats = ".drop_duplicates()" if csv.get("drop_repeats") else ""
     scoring = "f1_macro" if task == "classification" else "neg_root_mean_squared_error"
     label = "Macro-F1" if task == "classification" else "RMSE"
     sign = "" if task == "classification" else "-"
@@ -433,7 +434,7 @@ def pipeline_code(*, levels: dict, model: str, task: str, X: pd.DataFrame, targe
         f"TARGET = {target!r}",
         f"NUMERIC = {roles.numeric!r}",
         f"CATEGORY = {roles.categorical!r}", "",
-        f"data = pd.read_csv({', '.join(read)}).dropna(subset=[TARGET])",
+        f"data = pd.read_csv({', '.join(read)}){repeats}.dropna(subset=[TARGET])",
         "X, y = data[NUMERIC + CATEGORY], data[TARGET]", "",
         "prepare = ColumnTransformer([", *blocks, "])",
         "pipeline = Pipeline([", *steps, "])", "",

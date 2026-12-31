@@ -1,7 +1,8 @@
 // check.js - the "Check your data" page: read a file, show what the record
 // suggests, then test the choices on the visitor's own rows.
 //
-// Reading and describing the file is csv.js. Scoring happens in
+// Reading and describing the file is csv.js. Finding problems in it is
+// health.js. Scoring happens in
 // check-worker.js, which runs the research engine; this file only asks,
 // shows and explains.
 
@@ -29,7 +30,8 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 // Above this, a score is more often a leaked answer than a good model.
 const TOO_GOOD = 0.99;
 
-const state = { file: null, uses: {}, worker: null, startedAt: 0 };
+const state = { file: null, uses: {}, repeats: [], dropRepeats: false, worker: null, startedAt: 0 };
+const CARDS = ["columns-card", "health-card", "evidence-card", "test-card"];
 const byId = (id) => document.getElementById(id);
 const optionName = (choice, option) => OPTION_NAMES[`${choice}:${option}`] || option;
 
@@ -65,7 +67,7 @@ function card(title) {
 
 function useText(text, filename, target = null) {
   stopTest();
-  ["columns-card", "evidence-card", "test-card", "results"].forEach((id) => { byId(id).hidden = true; });
+  [...CARDS, "results"].forEach((id) => { byId(id).hidden = true; });
   try {
     state.file = { ...parseCsv(text), filename };
   } catch (err) {
@@ -75,6 +77,8 @@ function useText(text, filename, target = null) {
   }
   const { columns, rows } = state.file;
   state.uses = {};
+  state.repeats = repeatedRows(columns);
+  state.dropRepeats = false;
   columns.forEach((c) => { state.uses[c.name] = describeColumn(c).ignore ? "ignore" : c.kind; });
   showBanner(byId("file-banner"),
     `${filename}: ${rows.toLocaleString("en-ZA")} rows and ${columns.length} columns.`, "info");
@@ -84,7 +88,7 @@ function useText(text, filename, target = null) {
   columns.forEach((c) => select.add(new Option(c.name, c.name)));
   // The answer is usually the last column; the visitor can change it.
   select.value = target || columns[columns.length - 1].name;
-  ["columns-card", "evidence-card", "test-card"].forEach((id) => { byId(id).hidden = false; });
+  CARDS.forEach((id) => { byId(id).hidden = false; });
   targetChanged();
 }
 
@@ -124,10 +128,10 @@ function targetChanged() {
   describe();
 }
 
-/** The chosen columns, without rows that have no answer to learn from. */
+/** The chosen columns, without rows that have no answer or were left out as copies. */
 function currentChoice() {
   const target = state.file.columns.find((c) => c.name === byId("target").value);
-  const keep = target.values.map((v) => v !== null);
+  const keep = target.values.map((v, i) => v !== null && !(state.dropRepeats && state.repeats[i]));
   const only = (values) => values.filter((_, i) => keep[i]);
   const features = state.file.columns
     .filter((c) => c !== target && state.uses[c.name] !== "ignore")
@@ -135,7 +139,7 @@ function currentChoice() {
   return {
     task: byId("task").value, features,
     target: { name: target.name, values: only(target.values) },
-    unanswered: keep.filter((k) => !k).length,
+    unanswered: target.values.filter((v) => v === null).length,
   };
 }
 
@@ -172,7 +176,66 @@ function describe() {
   if (notes.length) holder.appendChild(bulletList(notes));
   drawColumns(choice.target.name);
   byId("linear-name").textContent = modelName("logreg", choice.task);
+  drawHealth(choice);
   drawEvidence(choice, facts);
+}
+
+// ------------------------------------------------------ step 3: data check
+
+function drawHealth(choice) {
+  const holder = byId("health");
+  clearChildren(holder);
+  const findings = inspect(state.file, {
+    uses: state.uses, targetName: choice.target.name, task: choice.task,
+    dropRepeats: state.dropRepeats, repeats: state.repeats,
+  });
+  const fixes = findings.filter((f) => f.level === "fix").length;
+  const looks = findings.length - fixes;
+  const looksText = `${looks} ${looks === 1 ? "thing is" : "things are"} worth a look`;
+  const [text, kind] = fixes
+    ? [`${fixes} ${fixes === 1 ? "problem" : "problems"} to sort out before you trust a score`
+      + `${looks ? `, and ${looksText}` : ""}.`, "unclear"]
+    : looks ? [`Nothing serious was found. ${looksText[0].toUpperCase()}${looksText.slice(1)}.`, "null"]
+      : ["No common problems were found.", "positive"];
+  holder.appendChild(paragraph(text, `verdict ${kind}`));
+  if (findings.length) {
+    const list = document.createElement("ul");
+    list.className = "check-list";
+    findings.forEach((finding) => list.appendChild(findingItem(finding)));
+    holder.appendChild(list);
+  }
+  holder.appendChild(explainer("What was checked, and what was not", [
+    "Columns that give the answer away, repeated rows, rows that contradict each other, very small groups, "
+    + "too few rows, mostly empty columns, twin columns, numbers stored as text, codes such as 999 for a "
+    + "missing value, mixed spellings and dates.",
+    "Only a column that gives away nearly the whole answer is reported. One that gives away part of it can "
+    + "slip through, so ask of every column: would I know this before I know the answer?",
+    "This finds problems that show in the file itself. It cannot tell whether the data was collected fairly, "
+    + "whether it is correct, or whether you are allowed to use it.",
+  ]));
+}
+
+function findingItem(finding) {
+  const item = document.createElement("li");
+  const label = document.createElement("span");
+  label.className = finding.level === "fix" ? "status-failed" : "status-unknown";
+  label.textContent = finding.level === "fix" ? "Fix first" : "Worth a look";
+  const body = document.createElement("div");
+  body.appendChild(heading(finding.title, 3, "check-title"));
+  body.appendChild(paragraph(finding.why, "card-body"));
+  const act = (text, change) => body.appendChild(button(text, () => {
+    change();
+    describe();
+    byId("step-health").focus(); // the button is gone, so give the keyboard a place to be
+  }));
+  if (finding.action === "ignore") {
+    act(`Leave out "${finding.column}"`, () => { state.uses[finding.column] = "ignore"; });
+  } else if (finding.action === "dedupe") {
+    act(state.dropRepeats ? "Put the copies back" : "Leave the copies out",
+      () => { state.dropRepeats = !state.dropRepeats; });
+  }
+  item.append(label, body);
+  return item;
 }
 
 function drawColumns(targetName) {
@@ -204,7 +267,7 @@ function drawColumns(targetName) {
   holder.appendChild(table);
 }
 
-// -------------------------------------------------------- step 3: evidence
+// -------------------------------------------------------- step 4: evidence
 
 async function drawEvidence(choice, facts) {
   const holder = byId("evidence");
@@ -260,7 +323,7 @@ async function drawEvidence(choice, facts) {
   ]));
 }
 
-// ------------------------------------------------------------ step 4: test
+// ------------------------------------------------------------ step 5: test
 
 function stopTest() {
   if (state.worker) state.worker.terminate();
@@ -308,6 +371,7 @@ function startTest() {
       include_selection: byId("include-selection").checked,
       csv: {
         filename: state.file.filename, delimiter: state.file.delimiter, decimal: state.file.decimal,
+        drop_repeats: state.dropRepeats,
       },
     },
   });
