@@ -7,19 +7,48 @@
 import { loadPyodide } from "../../runtime/pyodide.mjs";
 
 const SITE = new URL("../../", import.meta.url).href;
+// Listed with everything they depend on, so a missing part is noticed.
+const PACKAGES = ["numpy", "pandas", "scipy", "scikit-learn", "pyyaml",
+  "python-dateutil", "pytz", "joblib", "threadpoolctl", "six"];
+const INTERRUPTED = "The download was interrupted. Check your internet connection, then run the test "
+  + "again. Parts that already arrived are usually kept.";
 let ready = null;
 
 const say = (type, fields) => self.postMessage({ type, ...fields });
 
-async function start() {
+/** Load the packages; Pyodide reports a failed download without throwing. */
+async function loadPackages(python) {
+  const quiet = { messageCallback: () => {}, errorCallback: () => {} };
+  const missing = () => PACKAGES.filter((name) => !(name in python.loadedPackages));
+  for (let attempt = 0; attempt < 2 && missing().length; attempt += 1) {
+    try {
+      await python.loadPackage(missing(), quiet);
+    } catch (err) {
+      console.warn(`Package download failed: ${err.message || err}`);
+    }
+  }
+  if (missing().length) throw new Error(INTERRUPTED);
+}
+
+async function download() {
   say("status", { text: "Downloading Python and scikit-learn (about 40 MB, first time only)..." });
   const python = await loadPyodide({ indexURL: `${SITE}runtime/` });
-  await python.loadPackage(["numpy", "pandas", "scipy", "scikit-learn", "pyyaml"],
-    { messageCallback: () => {} });
+  await loadPackages(python);
   say("status", { text: "Starting the research engine..." });
   const engine = await fetch(`${SITE}data/engine.zip`);
   if (!engine.ok) throw new Error(`The engine could not be loaded (HTTP ${engine.status}).`);
   python.unpackArchive(await engine.arrayBuffer(), "zip", { extractDir: "/engine" });
+  return python;
+}
+
+async function start() {
+  let python;
+  try {
+    python = await download();
+  } catch (err) {
+    console.warn(`Start failed: ${err.message || err}`);
+    throw new Error(INTERRUPTED);
+  }
   python.runPython("import sys; sys.path.insert(0, '/engine')\nimport advisor");
   return python;
 }
@@ -43,6 +72,7 @@ json.dumps(answer, allow_nan=False)
   } catch (err) {
     ready = null;
     const lines = String(err.message || err).trim().split("\n");
-    say("error", { message: `The test could not finish: ${lines[lines.length - 1]}` });
+    const reason = lines[lines.length - 1];
+    say("error", { message: reason === INTERRUPTED ? reason : `The test could not finish: ${reason}` });
   }
 };
