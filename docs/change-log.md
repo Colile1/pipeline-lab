@@ -12,6 +12,21 @@ without an id are in the commit that added them (`git log -S"entry title"`).
 Many small research files hold several rows for one person. Mixing them lets a
 model recognise the person instead of learning anything true of the next one.
 
+### The page offers to keep rows together
+- **Why:** most people will not know this problem exists, so the site has to
+  raise it.
+- **How:** a heading such as `patient_id`, or a text column with many repeated
+  values, gets a button in the data check. Any other repeating column can be
+  chosen from a list beside the test. The page explains when mixed rows are the
+  better test, and leaves the choice to the visitor. Rows without a group are
+  left out and counted. The report and draft text describe a grouped test.
+- **Warning added:** with fewer than 30 groups set aside, the page says the score
+  could easily have been different and shows the average from the rounds.
+- **Checked by:** the made-up patients in a real browser. Nothing could be learned
+  about them, yet mixed rows scored 0.97. Kept together, the rounds averaged 0.50.
+- **Found:** the page still recommended a model there. That is fixed separately.
+- **Also:** guide, README and user journeys.
+
 ### Keeping groups together: the working part
 - **Why:** this was the largest way left for the site to give a score that is far
   too good without saying so. Asked for by the author.

@@ -64,6 +64,14 @@ test("a test in date order is never described as mixed", () => {
   assert.doesNotMatch(text, /shuffled|at random|stratified/);
 });
 
+test("a grouped test says so, and is never described as plain shuffling", () => {
+  const text = js.buildReport(result({ groups: { tested: 48, set_aside: 12 } }),
+    context({ byGroup: { column: "patient", groups: 60, ungrouped: 1 } }));
+  for (const part of ["60 groups, identified by &#34;patient&#34;", "one row without a group", "61 rows from 12 groups",
+    "stratified grouped five-fold", "scores are about new groups"]) assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, /shuffled rows|set aside at random|undefined/);
+});
+
 test("mistakes and columns are in the report", () => {
   const full = result({ importance: [{ name: "<age>", drop: 0.12, spread: 0.01, matters: true }] });
   full.holdout.mistakes = { labels: ["no", "yes"], table: [[30, 3], [8, 20]], pooled_correct: 0 };

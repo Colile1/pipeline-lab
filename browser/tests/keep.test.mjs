@@ -19,6 +19,8 @@ test("an entry holds names and scores, and says which rows the score came from",
   const small = js.keptEntry(result({ holdout: null }), context());
   assert.deepEqual([small.score, small.guess, js.keptRow(small).Rows], [0.8, 0.3, 303]);
   assert.equal(js.keptRow(entry).Rows, "303, 61 unseen");
+  const order = (over) => js.keptRow(js.keptEntry(result(), context(over))).Order;
+  assert.deepEqual([order(), order({ orderedBy: "day" }), order({ groupedBy: "patient" })], ["mixed", "by day", "mixed, each patient together"]);
   assert.equal(js.keptRow(entry).Recommended, "Support vector machine, standard scaling");
 });
 

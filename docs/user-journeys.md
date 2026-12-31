@@ -26,6 +26,7 @@ it, and find something worth asking about.
 | Picks what to predict | The last column, already selected | An ID column would spoil the result | ID, constant and free-text columns are ignored, with the reason |
 | Reads the data check | Problems, most serious first | One column gives the answer away, and she would not have noticed | It is named, with a button to leave it out |
 | Has rows with dates | An offer to test in date order | Mixed rows make a forecast look far better than it is | Each round learns from earlier rows and is tested on later ones |
+| Has six visits for each patient | An offer to keep each patient's rows together | The model recognises patients, and looks better than it is | No patient is on both sides of a split, and a score from few patients is called uncertain |
 | Reads the evidence | What happened on similar public datasets | Takes an average as a promise | Counts of "helped on 12 of 16", and a note on how to read them |
 | Runs the test | Progress and time left | A 40 MB download on mobile data | The size is stated before she presses the button |
 | Reads the answer | One sentence, then the scores | A lucky result looks like a discovery | The winner is scored on rows set aside at the start |

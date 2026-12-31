@@ -10,7 +10,7 @@ const MOST_KEPT = 50;
 /**
  * What to remember about one test.
  * Inputs: result - from the advisor; context - {filename, target, columns:
- * [name used], leftOut: [name], orderedBy, model, steps: [name], now: Date}.
+ * [name used], leftOut: [name], orderedBy, groupedBy, model, steps: [name], now: Date}.
  */
 function keptEntry(result, context) {
   const best = result.models.find((m) => m.model === result.best_model);
@@ -18,6 +18,7 @@ function keptEntry(result, context) {
   return {
     kept: context.now.toISOString(), file: context.filename, target: context.target, rows: result.rows_used,
     columns: context.columns, leftOut: context.leftOut, orderedBy: context.orderedBy || null,
+    groupedBy: context.groupedBy || null,
     model: context.model, steps: context.steps, metric: result.metric, higher: result.higher_is_better,
     score: holdout ? holdout.recommended : best.final.mean, guess: holdout ? holdout.guess : result.guess,
     unseen: holdout ? holdout.rows : 0,
@@ -64,7 +65,7 @@ function keptRow(entry) {
     Kept: new Date(entry.kept).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
     Recommended: [entry.model, ...entry.steps].join(", "),
     "Left out": entry.leftOut.join(", ") || "none",
-    Rows: entry.unseen ? `${entry.rows}, ${entry.unseen} unseen` : entry.rows, Order: entry.orderedBy ? `by ${entry.orderedBy}` : "mixed",
+    Rows: entry.unseen ? `${entry.rows}, ${entry.unseen} unseen` : entry.rows, Order: entry.orderedBy ? `by ${entry.orderedBy}` : entry.groupedBy ? `mixed, each ${entry.groupedBy} together` : "mixed",
     [entry.metric === "rmse" ? "RMSE" : "Macro-F1"]: fmt(entry.score, digits),
     Guessing: fmt(entry.guess, digits),
   };

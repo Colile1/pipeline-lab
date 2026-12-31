@@ -4,7 +4,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { load, plain } from "./load.mjs";
 
-const js = load("csv.js", "dates.js", "health.js");
+const js = load("csv.js", "dates.js", "groups.js", "health.js");
 const count = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 // Repeatable numbers that look random, so a failure can be reproduced.
 const noise = (i, k = 1) => { const x = Math.sin(i * 12.9898 * k + k) * 43758.5453; return x - Math.floor(x); };
@@ -104,6 +104,17 @@ test("dates offer a test in date order, say what was read, and are refused when 
   assert.match(find((i) => `0${1 + (i % 9)}/03/2026`).why, /the day was assumed/);
   assert.equal(find((i) => (i % 2 ? "13/01/2026" : "01/13/2026")).action, undefined);
   assert.match(find((i) => `${1 + (i % 28)}/03/2026`, { orderedBy: "day" }).title, /will run in date order/);
+});
+
+test("a repeating ID offers to keep its rows together, and is then still checked for spelling", () => {
+  const data = { patient: count(200, (i) => (i === 7 ? "p7" : `P${i % 40}`)), a: count(200, (i) => noise(i, 1)),
+    y: count(200, (i) => (noise(i, 2) > 0.5 ? "a" : "b")) };
+  const offer = check(data).find((f) => f.action === "group");
+  assert.match(offer.title, /may belong together, by "patient"/);
+  const uses = { patient: "ignore", a: "number", y: "category" };
+  const after = check(data, { groupedBy: "patient", uses });
+  assert.match(titles(after), /"patient" will be kept together/);
+  assert.match(titles(after), /"patient" spells the same value/);
 });
 
 test("a large file is checked in seconds", () => {

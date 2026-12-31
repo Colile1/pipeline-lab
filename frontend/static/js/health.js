@@ -5,8 +5,9 @@
 // {level, title, why, column?, action?}:
 //   level  "fix"  - scores cannot be trusted until this is dealt with
 //          "look" - may be fine, but the visitor should decide
-//   action "ignore" (leave the column out), "dedupe" (leave repeats out) or
-//          "order" (test in the order of this column of dates)
+//   action "ignore" (leave the column out), "dedupe" (leave repeats out),
+//          "order" (test in the order of this column of dates) or "group"
+//          (keep rows with the same value in this column together)
 
 const LEAK_SAMPLE = 5000;      // rows used when looking for a leaked answer
 const LEAK_SHARE = 0.95;       // share of the guessing error one column removes
@@ -246,11 +247,12 @@ function dateFinding({ name, values }, orderedBy) {
  * Inputs: file - from parseCsv; uses - {column: "number"|"category"|"ignore"};
  * targetName, task - what is being predicted; dropRepeats - whether copies
  * are being left out; repeats - from repeatedRows, when already worked out;
- * orderedBy - the column of dates the test will follow, or null.
+ * orderedBy - the column of dates the test will follow, or null;
+ * groupedBy - the column whose rows will be kept together, or null.
  * Output: findings, the most serious first.
  */
 function inspect(file, { uses, targetName, task, dropRepeats = false, repeats = repeatedRows(file.columns),
-  orderedBy = null }) {
+  orderedBy = null, groupedBy = null }) {
   const target = file.columns.find((c) => c.name === targetName);
   const answered = target.values.map((v, i) => v !== null && !(dropRepeats && repeats[i]));
   const only = (values) => values.filter((_, i) => answered[i]);
@@ -282,6 +284,11 @@ function inspect(file, { uses, targetName, task, dropRepeats = false, repeats = 
     } else twins.set(key, column.name);
   });
   file.columns.filter((c) => c !== target && isDate(c)).forEach((c) => out.push(dateFinding(c, orderedBy)));
+  groupColumns(file.columns, targetName).filter((c) => c.likely || c.name === groupedBy)
+    .forEach((c) => out.push(groupFinding(c, groupedBy)));
+  // It is no longer used to predict, but two spellings of one name would still split a group.
+  const holder = file.columns.find((c) => c.name === groupedBy && uses[c.name] === "ignore" && c.kind === "category");
+  if (holder) out.push(...columnFindings(holder).filter((f) => !f.action));
   const order = { fix: 0, look: 1 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }

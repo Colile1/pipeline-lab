@@ -105,6 +105,12 @@ predict the future. On a made-up climbing price, one model's error was 1.6 with
 rows mixed and 54.5 in date order. But many files have dates that do not matter
 to the question, so the site explains the difference and lets the visitor choose.
 
+**Patients on one side of the split.** With several rows for one person, a model
+can recognise the person instead of learning what will hold for the next one.
+The site spots likely ID columns and offers to keep their rows together. It does
+not decide alone, because mixed rows are the right test for a model that will
+meet the same people again.
+
 **Mean filling as the baseline, not deleting rows.** Deleting incomplete rows
 looked strong in an early analysis. It was being scored on a smaller, easier
 set of rows. The finding was withdrawn, and the tool avoids the same trap.
@@ -122,8 +128,7 @@ and says so.
 ## What I would build next
 
 - Watch five people use it, then fix what stops them.
-- Notice rows that belong together, such as many visits by one patient, and keep
-  each group on one side of the split.
+- Combine date order with rows that belong together, for repeated visits over time.
 - Add more recorded datasets with categories, where the evidence is thinnest.
 
 ## Run it yourself

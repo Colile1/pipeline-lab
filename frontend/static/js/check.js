@@ -30,7 +30,7 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 // Above this, a score is more often a leaked answer than a good model.
 const TOO_GOOD = 0.99;
 
-const state = { file: null, uses: {}, findings: [], answer: null, repeats: [], dropRepeats: false, orderedBy: null, worker: null, startedAt: 0 };
+const state = { file: null, uses: {}, findings: [], answer: null, repeats: [], dropRepeats: false, orderedBy: null, groupedBy: null, worker: null, startedAt: 0 };
 const CARDS = ["columns-card", "health-card", "evidence-card", "test-card"];
 const byId = (id) => document.getElementById(id);
 const optionName = (choice, option) => OPTION_NAMES[`${choice}:${option}`] || option;
@@ -80,6 +80,7 @@ function useTable(table, filename, target = null) {
   state.repeats = repeatedRows(columns);
   state.dropRepeats = false;
   state.orderedBy = null;
+  state.groupedBy = null;
   columns.forEach((c) => { state.uses[c.name] = describeColumn(c).ignore ? "ignore" : c.kind; });
   showBanner(byId("file-banner"),
     `${filename}: ${rows.toLocaleString("en-ZA")} rows and ${columns.length} columns.`, "info");
@@ -173,6 +174,7 @@ async function useExample(name, target) {
 function targetChanged() {
   const target = state.file.columns.find((c) => c.name === byId("target").value);
   if (state.orderedBy === target.name) state.orderedBy = null;
+  if (state.groupedBy === target.name) state.groupedBy = null;
   byId("task").value = inferTask(target);
   byId("task").options[1].disabled = target.kind !== "number";
   describe();
@@ -181,12 +183,15 @@ function targetChanged() {
 /**
  * The chosen columns, without rows that have no answer or were left out as
  * copies. In date order the rows come oldest first, and byDate says how.
+ * byGroup says which rows are to be kept together.
  */
 function currentChoice() {
   const target = state.file.columns.find((c) => c.name === byId("target").value);
   const keep = target.values.map((v, i) => v !== null && !(state.dropRepeats && state.repeats[i]));
   const dates = state.orderedBy && readDates(state.file.columns.find((c) => c.name === state.orderedBy).values);
-  const rows = (dates ? dateOrder(dates.times) : keep.map((_, i) => i)).filter((i) => keep[i]);
+  const holder = state.groupedBy && state.file.columns.find((c) => c.name === state.groupedBy);
+  const rows = (dates ? dateOrder(dates.times) : keep.map((_, i) => i))
+    .filter((i) => keep[i] && !(holder && holder.values[i] === null));
   const only = (values) => rows.map((i) => values[i]);
   const features = state.file.columns
     .filter((c) => c !== target && state.uses[c.name] !== "ignore")
@@ -195,6 +200,8 @@ function currentChoice() {
     task: byId("task").value, features,
     target: { name: target.name, values: only(target.values) },
     unanswered: target.values.filter((v) => v === null).length,
+    byGroup: holder && { column: holder.name, values: only(holder.values), isText: holder.kind !== "number",
+      groups: new Set(only(holder.values)).size, ungrouped: keep.filter((k, i) => k && holder.values[i] === null).length },
     byDate: dates && { column: state.orderedBy, dayFirst: dates.order === "day first",
       undated: keep.filter((k, i) => k && dates.times[i] === null).length,
       span: rows.length ? dateSpan(rows.map((i) => dates.times[i])) : ["-", "-"] },
@@ -222,6 +229,9 @@ function describe() {
   if (choice.byDate && choice.byDate.undated) {
     notes.push(`${several(choice.byDate.undated, "row has", "rows have")} no date that can be read in "${choice.byDate.column}" and will be left out.`);
   }
+  if (choice.byGroup && choice.byGroup.ungrouped) {
+    notes.push(`${several(choice.byGroup.ungrouped, "row has", "rows have")} nothing in "${choice.byGroup.column}" and will be left out.`);
+  }
   state.file.columns.forEach((c) => {
     const { ignore } = describeColumn(c);
     if (ignore && c.name !== choice.target.name && state.uses[c.name] === "ignore") {
@@ -239,9 +249,43 @@ function describe() {
   drawSummary();
   byId("linear-name").textContent = modelName("logreg", choice.task);
   byId("order-note").textContent = choice.byDate
-    ? `Rows will be tested in date order, by "${choice.byDate.column}": learn from earlier rows, test on later ones.` : "";
+    ? `Rows will be tested in date order, by "${choice.byDate.column}": learn from earlier rows, test on later ones.`
+    : choice.byGroup ? `Rows with the same "${choice.byGroup.column}" will be kept together: ${choice.byGroup.groups.toLocaleString("en-ZA")} groups. `
+      + "The model is tested only on ones it has not met." : "";
+  drawGroupChoice(choice.target.name);
   drawHealth(choice);
   drawEvidence(choice, facts);
+}
+
+/** Follow a column of dates, or stop. It gives the order; as a category it would only be noise. */
+function orderBy(name) {
+  state.orderedBy = name;
+  if (!name) return;
+  groupBy(null);
+  state.uses[name] = "ignore";
+}
+
+/** Keep rows with the same value in a column together, or stop. For a new group the value means nothing. */
+function groupBy(name) {
+  if (state.groupedBy) {
+    const before = state.file.columns.find((c) => c.name === state.groupedBy);
+    state.uses[before.name] = describeColumn(before).ignore ? "ignore" : before.kind;
+  }
+  state.groupedBy = name;
+  if (!name) return;
+  state.orderedBy = null;
+  state.uses[name] = "ignore";
+}
+
+/** The list of columns that rows can be kept together by. */
+function drawGroupChoice(targetName) {
+  const options = groupColumns(state.file.columns, targetName);
+  const select = byId("group-by");
+  byId("group-row").hidden = !options.length;
+  clearChildren(select);
+  select.add(new Option("no, every row stands alone", ""));
+  options.forEach((c) => select.add(new Option(`rows with the same "${c.name}"`, c.name)));
+  select.value = state.groupedBy || "";
 }
 
 /** Summary tables of the columns in use, the one to predict last. */
@@ -275,7 +319,7 @@ function drawHealth(choice) {
   clearChildren(holder);
   const findings = inspect(state.file, {
     uses: state.uses, targetName: choice.target.name, task: choice.task,
-    dropRepeats: state.dropRepeats, repeats: state.repeats, orderedBy: state.orderedBy,
+    dropRepeats: state.dropRepeats, repeats: state.repeats, orderedBy: state.orderedBy, groupedBy: state.groupedBy,
   });
   state.findings = findings;
   const fixes = findings.filter((f) => f.level === "fix").length;
@@ -296,7 +340,7 @@ function drawHealth(choice) {
   holder.appendChild(explainer("What was checked, and what was not", [
     "Columns that give the answer away, repeated rows, rows that contradict each other, very small groups, "
     + "too few rows, mostly empty columns, twin columns, numbers stored as text, codes such as 999 for a "
-    + "missing value, mixed spellings and dates.",
+    + "missing value, mixed spellings, dates, and rows that seem to belong together.",
     "Only a column that gives away nearly the whole answer is reported. One that gives away part of it can "
     + "slip through, so ask of every column: would I know this before I know the answer?",
     "This finds problems that show in the file itself. It cannot tell whether the data was collected fairly, "
@@ -325,9 +369,11 @@ function findingItem(finding) {
   } else if (finding.action === "order") {
     const on = state.orderedBy === finding.column;
     act(on ? "Mix the rows at random instead" : "Test in date order", () => {
-      state.orderedBy = on ? null : finding.column;
-      if (!on) state.uses[finding.column] = "ignore"; // it gives the order; as a category it would only be noise
+      orderBy(on ? null : finding.column);
     });
+  } else if (finding.action === "group") {
+    const on = state.groupedBy === finding.column;
+    act(on ? "Mix the rows at random instead" : `Keep each "${finding.column}" together`, () => groupBy(on ? null : finding.column));
   }
   item.append(label, body);
   return item;
@@ -464,10 +510,12 @@ function startTest() {
   state.worker.postMessage({
     request: {
       columns: choice.features, target: choice.target, task: choice.task, models, ordered: Boolean(choice.byDate),
+      groups: choice.byGroup && choice.byGroup.values,
       include_selection: byId("include-selection").checked,
       csv: {
         filename: state.file.filename, delimiter: state.file.delimiter, decimal: state.file.decimal,
         ...(choice.byDate && { date_column: choice.byDate.column, day_first: choice.byDate.dayFirst }),
+        ...(choice.byGroup && { group_column: choice.byGroup.column, group_is_text: choice.byGroup.isText }),
         drop_repeats: state.dropRepeats, sheet: state.file.sheet, header_row: state.file.headerRow,
       },
     },
@@ -554,8 +602,13 @@ function showResult(result, choice) {
     answer.appendChild(tiles);
     answer.appendChild(paragraph(`${measure} on ${result.ordered ? "the latest " : ""}${result.holdout.rows} rows${result.ordered ? "," : " that were"} set aside before any `
       + `testing. ${result.higher_is_better ? "Higher" : "Lower"} is better.`, "caption"));
+    if (result.groups && result.groups.set_aside < FEW_GROUPS_ASIDE) {
+      answer.appendChild(paragraph(`Those rows come from only ${result.groups.set_aside} groups by "${choice.byGroup.column}", so this score `
+        + `could easily have come out higher or lower. The average in testing, over ${result.groups.tested} other groups, was `
+        + `${fmt(result.models.find((m) => m.model === result.best_model).final.mean, digits)}.`, "caption"));
+    }
   } else {
-    answer.appendChild(paragraph("There were too few rows to set some aside for a final check, so treat "
+    answer.appendChild(paragraph(`There were too few ${result.groups ? "rows or groups" : "rows"} to set some aside for a final check, so treat `
       + "these scores as optimistic.", "caption"));
   }
   const best = result.models.find((m) => m.model === result.best_model);
@@ -577,7 +630,7 @@ function showResult(result, choice) {
   }
   answer.appendChild(keepButton(() => keptEntry(result, {
     filename: state.file.filename, target: targetName, columns: choice.features.map((c) => c.name), leftOut: leftOutColumns(targetName),
-    orderedBy: choice.byDate && choice.byDate.column, model: modelName(best.model, result.task),
+    orderedBy: choice.byDate && choice.byDate.column, groupedBy: choice.byGroup && choice.byGroup.column, model: modelName(best.model, result.task),
     steps: best.final.kept.map((k) => optionName(k.component, k.level)), now: new Date(),
   })));
   holder.appendChild(answer);
@@ -641,7 +694,7 @@ const leftOutColumns = (targetName) => state.file.columns.map((c) => c.name)
 function reportCard(result, choice, verdict, figure) {
   const numeric = choice.features.filter((c) => c.kind === "number").length;
   const context = {
-    filename: state.file.filename, target: choice.target.name, verdict, findings: state.findings, summary: summaryOf(choice), byDate: choice.byDate,
+    filename: state.file.filename, target: choice.target.name, verdict, findings: state.findings, summary: summaryOf(choice), byDate: choice.byDate, byGroup: choice.byGroup,
     numeric, categorical: choice.features.length - numeric,
     leftOut: leftOutColumns(choice.target.name),
     copiesLeftOut: state.dropRepeats ? state.repeats.filter(Boolean).length : 0,
@@ -705,6 +758,10 @@ function modelsCard(result, measure, digits) {
       + "the rows up to some date and is tested on the rows that came next. Preparation is fitted on the learning rows only.",
       "Rows with the same date keep the order they have in the file. If you are forecasting, also compare with repeating the "
       + "last known value, which this page does not test.",
+    ] : result.groups ? [
+      `About a fifth of the rows is set aside first, always as whole groups. The rest is split into ${result.folds} parts, and rows of `
+      + "one group are never split between learning and testing. Preparation is fitted on the learning rows only.",
+      "So the scores say how well this works for a group the model has never met. For one it already knows, it may do better.",
     ] : [`A fifth of the rows is set aside first. The rest is split into ${result.folds} parts, and each part takes `
       + "a turn as the test while the others are used for learning. Preparation is fitted on the learning rows only."]),
     `A change is kept when it wins at least ${Math.ceil(0.8 * result.folds)} of the ${result.folds} rounds and its `
@@ -723,6 +780,7 @@ document.addEventListener("DOMContentLoaded", () => {
     node.addEventListener("click", () => useExample(node.dataset.example, node.dataset.target)));
   byId("target").addEventListener("change", targetChanged);
   byId("task").addEventListener("change", describe);
+  byId("group-by").addEventListener("change", (event) => { groupBy(event.target.value || null); describe(); });
   byId("summary-detail").addEventListener("toggle", drawSummary);
   byId("start").addEventListener("click", startTest);
   byId("stop").addEventListener("click", stopTest);

@@ -103,7 +103,7 @@ function predictedChart(points, target) {
 function mistakesCard(result, target) {
   const node = card("Where it goes wrong");
   if (!result.holdout) {
-    node.appendChild(paragraph("There were too few rows to set some aside, and mistakes on rows the model has already seen "
+    node.appendChild(paragraph("There were too few to set some aside, and mistakes on rows the model has already seen "
       + "would look rarer than they are.", "card-body"));
     return node;
   }
