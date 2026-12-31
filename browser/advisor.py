@@ -40,6 +40,9 @@ MIN_ROWS = 40
 SELECTION_MIN_FEATURES = 4
 # A change must win in at least this share of the folds to be kept.
 WIN_SHARE = 0.8
+MAX_CLASSES_SHOWN = 12
+MAX_POINTS_SHOWN = 300
+SCRAMBLES = 10
 
 # Mean imputation is the reference, not the study's row deletion: deleting
 # rows scores a method on a different, easier set of rows, which is the
@@ -175,7 +178,7 @@ def run(request: dict, on_progress=None) -> dict:
     higher = metric != "rmse"
     changes = candidate_changes(X_dev, bool(request.get("include_selection")))
     tests_per_model = 1 + sum(len(levels) for levels in changes.values()) + 1
-    total = len(models) * tests_per_model
+    total = len(models) * tests_per_model + 1  # the last one is column_importance
     state = {"done": 0}
 
     def step(label: str) -> None:
@@ -194,6 +197,8 @@ def run(request: dict, on_progress=None) -> dict:
     _LAST.update(X=X.drop(columns=empty), y=y, task=task, model=best["model"],
                  levels=best["final"]["levels"])
     counts = selected_feature_counts(final)
+    importance = column_importance(final, X_hold, y_hold, task, metric, higher)
+    step(f"{best['model']}: which columns matter")
     return {
         "task": task,
         "metric": metric,
@@ -208,6 +213,7 @@ def run(request: dict, on_progress=None) -> dict:
         "models": results,
         "best_model": best["model"],
         "holdout": _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final),
+        "importance": importance,
         "code": pipeline_code(
             levels=best["final"]["levels"], model=best["model"], task=task,
             X=X_dev, target=request["target"]["name"],
@@ -403,12 +409,74 @@ def _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final) -> d
     score = metrics_for(task)[metric]
     plain = _fit(X_dev, y_dev, task, best["model"], PLAIN)
     guess = _guess(task).fit(np.zeros((len(y_dev), 1)), y_dev)
+    predicted = final.predict(X_hold)
     return {
         "rows": len(X_hold),
-        "recommended": score(y_hold, final.predict(X_hold)),
+        "recommended": score(y_hold, predicted),
+        "mistakes": describe_mistakes(y_hold, predicted, task),
         "plain": score(y_hold, plain.predict(X_hold)),
         "guess": score(y_hold, guess.predict(np.zeros((len(y_hold), 1)))),
     }
+
+
+def describe_mistakes(actual, predicted, task) -> dict:
+    """Say where predictions went wrong, not only how often.
+
+    Output, classification: {"labels", "table"}, where table[i][j] counts
+    rows whose answer was labels[i] and prediction labels[j]; classes past
+    the first MAX_CLASSES_SHOWN are pooled under None.
+    Output, regression: {"typical", "bias", "points"}: the median size of an
+    error, the average error (positive means predictions run high), and
+    [actual, predicted] pairs to draw.
+    """
+    actual, predicted = np.asarray(actual), np.asarray(predicted)
+    if task == "classification":
+        order = pd.Series(np.concatenate([actual, predicted])).value_counts(sort=False)
+        in_answers = pd.Series(actual).value_counts()
+        labels = sorted(order.index, key=lambda v: (-int(in_answers.get(v, 0)), str(v)))
+        shown = labels[:MAX_CLASSES_SHOWN] + ([None] if len(labels) > MAX_CLASSES_SHOWN else [])
+        place = {label: min(i, MAX_CLASSES_SHOWN) for i, label in enumerate(labels)}
+        table = np.zeros((len(shown), len(shown)), dtype=int)
+        for a, p in zip(actual, predicted):
+            table[place[a], place[p]] += 1
+        # Rows pooled together are not all correct, so the pool says how many were.
+        pooled = sum(a == p for a, p in zip(actual, predicted) if place[a] == MAX_CLASSES_SHOWN)
+        return {"labels": shown, "table": table.tolist(), "pooled_correct": int(pooled)}
+    errors = predicted - actual
+    keep = np.linspace(0, len(actual) - 1, min(len(actual), MAX_POINTS_SHOWN)).astype(int)
+    return {"typical": float(np.median(np.abs(errors))), "bias": float(errors.mean()),
+            "points": [[float(a), float(p)] for a, p in zip(actual[keep], predicted[keep])]}
+
+
+def column_importance(pipeline, X_hold, y_hold, task, metric, higher) -> list[dict] | None:
+    """How much worse the model does when one column is scrambled.
+
+    Measured on the rows set aside, so it shows what the model relies on
+    when facing new rows, and not what it memorised. Two columns that say
+    the same thing share the credit, and a high value is not a cause.
+    Output: [{"name", "drop", "spread", "matters"}], largest first, or None
+    without rows set aside. drop is in the units of the score; matters is
+    whether it is clearly more than the luck of the shuffle.
+    """
+    if X_hold is None:
+        return None
+    score = metrics_for(task)[metric]
+    base = score(y_hold, pipeline.predict(X_hold))
+    rng = np.random.default_rng(SEED)
+    rows = len(X_hold)
+    shuffles = [rng.permutation(rows) for _ in range(SCRAMBLES)]
+    repeated = pd.concat([X_hold] * SCRAMBLES, ignore_index=True)
+    out = []
+    for name in X_hold.columns:
+        scrambled = repeated.copy()
+        scrambled[name] = np.concatenate([X_hold[name].to_numpy()[s] for s in shuffles])
+        predicted = pipeline.predict(scrambled)
+        scores = [score(y_hold, predicted[i * rows:(i + 1) * rows]) for i in range(SCRAMBLES)]
+        drops = (base - np.array(scores)) * (1 if higher else -1)
+        drop, spread = float(drops.mean()), float(drops.std(ddof=1))
+        out.append({"name": name, "drop": drop, "spread": spread,
+                    "matters": bool(drop > 0 and drop > 2 * spread)})
+    return sorted(out, key=lambda c: -c["drop"])
 
 
 # ----------------------------------------------------------- code export

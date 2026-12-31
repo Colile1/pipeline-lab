@@ -231,3 +231,37 @@ def test_the_script_reads_what_the_page_read(tmp_path, excel):
     exec(code, scope)
     assert scope["X"].shape == (60, 4)
     assert scope["scores"].mean() > 0.8
+
+
+def test_the_column_that_matters_comes_first_and_noise_does_not_count(mixed):
+    out = advisor.run(request_from(mixed, "answer", "classification", ["random_forest"]))
+    by_name = {c["name"]: c for c in out["importance"]}
+    assert out["importance"][0]["name"] == "signal" and by_name["signal"]["matters"]
+    assert not by_name["it's \"odd\""]["matters"]
+    json.dumps(out)
+
+
+def test_importance_counts_a_lower_error_as_better_and_needs_unseen_rows():
+    rng = np.random.default_rng(5)
+    frame = pd.DataFrame({"useful": rng.normal(size=300), "noise": rng.normal(size=300)})
+    frame["y"] = 3 * frame.useful + rng.normal(size=300) / 10
+    out = advisor.run(request_from(frame, "y", "regression"))
+    assert [c["matters"] for c in out["importance"]] == [True, False]
+    small = advisor.run(request_from(frame.head(100), "y", "regression"))
+    assert small["importance"] is None and small["holdout"] is None
+
+
+def test_the_table_of_mistakes_accounts_for_every_row(mixed):
+    out = advisor.run(request_from(mixed, "answer", "classification"))
+    mistakes = out["holdout"]["mistakes"]
+    assert np.sum(mistakes["table"]) == out["holdout"]["rows"]
+    assert set(mistakes["labels"]) == {"yes", "no"}
+
+
+def test_mistakes_with_many_classes_and_with_numbers():
+    actual = [f"c{i % 20}" for i in range(200)]
+    many = advisor.describe_mistakes(actual, actual, "classification")
+    assert len(many["labels"]) == 13 and many["labels"][-1] is None
+    assert np.trace(many["table"]) == 200 and many["pooled_correct"] == 80
+    numbers = advisor.describe_mistakes(np.arange(1000.0), np.arange(1000.0) + 2, "regression")
+    assert (numbers["typical"], numbers["bias"], len(numbers["points"])) == (2.0, 2.0, 300)

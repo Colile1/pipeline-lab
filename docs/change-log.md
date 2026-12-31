@@ -29,8 +29,8 @@ would work on later data. Those are the questions a supervisor asks.
   plants a problem in a file, runs a test on an Excel file, and downloads the
   script, report and predictions. A failure stops the release. The same visit
   then runs on the public address.
-- **Also:** every push to `master` is now allowed to finish. Before this, a quick
-  second push cancelled the checks of the first.
+- **Also:** a check that has started on `master` is now allowed to finish. When
+  several pushes wait behind it, GitHub runs only the newest of them.
 
 ## 31 December 2026: more useful to someone with a dataset
 
