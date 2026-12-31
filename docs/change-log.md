@@ -7,6 +7,23 @@ requested it; "found" means it came up while testing something else.
 To see the exact code for an entry, use the commit id with `git show`. Entries
 without an id are in the commit that added them (`git log -S"entry title"`).
 
+## 31 December 2026: understanding the answer
+
+The site could check, test, write up and predict. It could not say what the
+data looks like, which columns matter, where the model goes wrong or whether it
+would work on later data. Those are the questions a supervisor asks.
+
+### GitHub visits the site in a real browser before and after each release
+- **Why:** clicks were only ever tested by hand on one laptop, and its internet
+  connection failed during the last live check. More frequent releases need a
+  safety net that does not depend on that.
+- **How:** `browser/tests/visit.mjs` opens every page on a desktop and a phone,
+  plants a problem in a file, runs a test on an Excel file, and downloads the
+  script, report and predictions. A failure stops the release. The same visit
+  then runs on the public address.
+- **Also:** every push to `master` is now allowed to finish. Before this, a quick
+  second push cancelled the checks of the first.
+
 ## 31 December 2026: more useful to someone with a dataset
 
 The site answered "which steps help?", and the answer is often "none". People

@@ -11,12 +11,14 @@ permissions:
 
 concurrency:
   group: site-${{ github.ref }}
-  cancel-in-progress: true
+  # On master every push is allowed to finish, so each release is checked.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 env:
   # The exact engine and run record the site is built from.
   ENGINE_REF: 83d0c7d
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PLAYWRIGHT: playwright@1.66.1
 
 jobs:
   test:
@@ -79,6 +81,15 @@ jobs:
       - name: Run every example through the browser engine
         run: node browser/tests/site_smoke.mjs build/site
         working-directory: pipeline-lab
+      - name: Visit every page in a real browser
+        run: |
+          npm install --no-save --no-package-lock "$PLAYWRIGHT"
+          npx playwright install --with-deps chromium
+          node browser/tests/visit.mjs build/site
+        working-directory: pipeline-lab
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: visit-failed, path: pipeline-lab/visit-failed.png, if-no-files-found: ignore }
       - uses: actions/upload-pages-artifact@v3
         with: { path: pipeline-lab/build/site }
 
@@ -91,3 +102,17 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # The same visit on the public address, so a release is known to work there.
+  visit-live:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: |
+          npm install --no-save --no-package-lock "$PLAYWRIGHT"
+          npx playwright install --with-deps chromium
+          node browser/tests/visit.mjs https://colile1.github.io/pipeline-lab/

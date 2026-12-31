@@ -1,0 +1,107 @@
+// Visits the finished site as a person would, in a real browser:
+//   node browser/tests/visit.mjs build/site
+//   node browser/tests/visit.mjs https://colile1.github.io/pipeline-lab/
+// Needs: npm install --no-save playwright && npx playwright install chromium
+// The steps are exported, so another Playwright-style page can run them too.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const PAGES = ["index", "check", "summary", "findings", "explorer", "dashboard", "guide"];
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
+  ".json": "application/json", ".wasm": "application/wasm", ".png": "image/png", ".csv": "text/csv" };
+const WORKBOOK = fileURLToPath(new URL("fixtures/survey.xlsx", import.meta.url));
+
+/** Serve a built site. Output: {base, close}. */
+export function serve(folder) {
+  const server = http.createServer((request, response) => {
+    const file = path.join(folder, decodeURIComponent(new URL(request.url, "http://x").pathname).replace(/\/$/, "/index.html"));
+    if (!file.startsWith(path.resolve(folder)) || !fs.existsSync(file)) { response.writeHead(404).end(); return; }
+    response.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
+    fs.createReadStream(file).pipe(response);
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () =>
+    resolve({ base: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() })));
+}
+
+/** Go through the whole site. Throws at the first thing a visitor would call broken. */
+export async function visit(page, base, say = console.log) {
+  const trouble = [];
+  page.on("console", (m) => m.type() === "error" && trouble.push(`console: ${m.text()}`));
+  page.on("pageerror", (e) => trouble.push(`page error: ${e}`));
+  page.on("response", (r) => r.status() >= 400 && trouble.push(`HTTP ${r.status()}: ${r.url()}`));
+  page.on("request", (r) => !r.url().startsWith(base) && !/^(blob|data):/.test(r.url()) && trouble.push(`other site: ${r.url()}`));
+  const calm = (where) => assert.deepEqual(trouble, [], where);
+  const fits = async (where) => {
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(extra <= 0, `${where} scrolls sideways by ${extra} px`);
+  };
+  const card = (title) => page.locator(".card", { has: page.getByRole("heading", { name: title, exact: true }) });
+  const download = async (within, name) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), within.getByRole("button", { name }).click()]);
+    return fs.readFileSync(await file.path(), "utf8");
+  };
+
+  for (const name of PAGES) {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${base}${name}.html`, { waitUntil: "networkidle" });
+    assert.equal(await page.locator(".banner-error").count(), 0, `${name} shows an error`);
+    await fits(name);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await fits(`${name} on a phone`);
+    calm(name);
+  }
+  say("every page opens, on a desktop and a phone");
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${base}check.html`);
+  const rows = Array.from({ length: 120 }, (_, i) => [i % 2 ? "treated" : "home", (i * 37 % 101) / 10, i % 2 ? "yes" : "no"]);
+  await page.locator("#csv-file").setInputFiles({ name: "planted.csv", mimeType: "text/csv",
+    buffer: Buffer.from([["outcome", "size", "answer"], ...rows].map((r) => r.join(",")).join("\n")) });
+  await page.getByRole("button", { name: 'Leave out "outcome"' }).click();
+  assert.doesNotMatch(await page.locator("#health").innerText(), /gives the answer away/);
+  say("the data check finds a planted problem and removes it when asked");
+
+  await page.locator("#csv-file").setInputFiles(WORKBOOK);
+  await page.getByText("survey.xlsx: 60 rows and 7 columns.").waitFor();
+  assert.equal(await page.locator("#sheet").inputValue(), "Data & more");
+  for (const model of ["logreg", "random_forest"]) await page.locator(`input[name=model][value=${model}]`).uncheck();
+  await page.locator("#start").click();
+  await page.locator("#results .verdict, #test-banner .banner").first().waitFor({ timeout: 400000 });
+  assert.equal(await page.locator("#test-banner").innerText(), "");
+  say(`a test on an Excel file finishes: ${await page.locator("#results .verdict").first().innerText()}`);
+
+  assert.match(await download(card("The code"), "Download script"), /read_excel\('survey\.xlsx'/);
+  assert.match(await download(card("Write it up"), "Download report"), /Draft methods text/);
+  await page.locator("#new-rows").setInputFiles(WORKBOOK);
+  const predict = card("Predict new rows");
+  await predict.getByText("Predicted 60 rows").waitFor({ timeout: 60000 });
+  const saved = await download(predict, "Download with predictions");
+  assert.equal(saved.trim().split("\r\n").length, 61);
+  assert.match(saved, /predicted_answer/);
+  say("the script, the report and the predictions download");
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await fits("results on a phone");
+  calm("check.html");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const where = process.argv[2] || "build/site";
+  const { chromium } = await import("playwright");
+  const site = /^https?:/.test(where) ? { base: where, close() {} } : await serve(path.resolve(where));
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  try {
+    await visit(page, site.base);
+  } catch (err) {
+    await page.screenshot({ path: "visit-failed.png", fullPage: true }).catch(() => {});
+    console.error(err);
+    process.exitCode = 1;
+  } finally {
+    await browser.close();
+    site.close();
+  }
+}
