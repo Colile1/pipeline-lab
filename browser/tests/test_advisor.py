@@ -142,3 +142,13 @@ def test_the_exported_script_runs_and_matches_the_engine(mixed, tmp_path, task, 
     if levels.get("encoding") == "target" or levels.get("selection") == "mutual_info":
         return  # both use random numbers inside, so only a clean run is checked
     assert exported == fitted.predict(X).tolist()
+
+
+def test_a_model_that_stops_early_is_reported_and_scaling_lets_it_finish():
+    """The page warns about this, so the note has to reach it."""
+    frame = pd.read_csv(ROOT / "browser" / "examples" / "heart-disease.csv", na_values=["?"])
+    out = advisor.run(request_from(frame, "narrowed_artery", "classification"))
+    (model,) = out["models"]
+    assert model["plain"]["notes"]
+    standard = next(t for t in model["tests"] if t["level"] == "standard")
+    assert not standard["notes"]

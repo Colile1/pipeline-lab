@@ -342,8 +342,8 @@ function verdictText(result, targetName) {
   }
   const kept = best.final.kept.map((k) => optionName(k.component, k.level));
   if (!kept.length) {
-    return { kind: "null", text: `Use ${name} with plain preparation. No change tested was reliably better `
-      + "for it, so the extra steps are not worth adding." };
+    return { kind: "null", text: `Use ${name} with plain preparation. No change tested was reliably better for it`
+      + (best.plain.notes.length ? "." : ", so the extra steps are not worth adding.") };
   }
   const steps = kept.join(" and ");
   if (result.holdout && !beats(measured.recommended, measured.plain)) {
@@ -351,6 +351,17 @@ function verdictText(result, targetName) {
       + "made no improvement. Treat it as a tie and prefer the plain version." };
   }
   return { kind: "positive", text: `Use ${name} with ${steps}. It was reliably better than plain preparation.` };
+}
+
+/** Say when the recommended model stopped early, and which scaling lets it finish. */
+function unfinishedNote(best, digits) {
+  if (!best.plain.notes.length || best.final.kept.some((k) => k.component === "scaling")) return "";
+  const finished = best.tests.find((t) => t.component === "scaling" && !t.error && !t.notes.length);
+  return "One caution: without scaling, this model reached its step limit before it finished fitting, and "
+    + "scikit-learn will print a warning." + (finished
+    ? ` With ${optionName("scaling", finished.level)} it finished, scoring ${fmt(finished.mean, digits)} `
+      + `in testing against ${fmt(best.plain.mean, digits)} for plain preparation.`
+    : "");
 }
 
 function showResult(result, targetName) {
@@ -376,6 +387,12 @@ function showResult(result, targetName) {
       + "these scores as optimistic.", "caption"));
   }
   const best = result.models.find((m) => m.model === result.best_model);
+  const unfinished = unfinishedNote(best, digits);
+  if (unfinished) {
+    const caution = document.createElement("div");
+    showBanner(caution, unfinished, "info");
+    answer.appendChild(caution);
+  }
   if (result.task === "classification" && best.final.mean >= TOO_GOOD) {
     const warning = document.createElement("div");
     showBanner(warning, "This score is unusually high. Check that no column gives the answer away, such as "
