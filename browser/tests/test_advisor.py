@@ -175,3 +175,37 @@ def test_the_script_mixes_the_rows_of_a_sorted_file(tmp_path):
     scope = {}
     exec(code, scope)
     assert scope["scores"].mean() < 0.05
+
+
+@pytest.mark.parametrize("task", ["classification", "regression"])
+def test_predictions_equal_those_of_the_downloaded_script(mixed, tmp_path, task):
+    """Two routes to the same answer: the page, and the script run by hand."""
+    if task == "regression":
+        mixed["answer"] = mixed["it's \"odd\""] / 1e4 + np.arange(len(mixed)) / 100
+    old, new = mixed.iloc[:250], mixed.iloc[250:].reset_index(drop=True)
+    old.to_csv(tmp_path / "d.csv", index=False)
+    out = advisor.run(request_from(old, "answer", task, ["logreg"], csv={"filename": str(tmp_path / "d.csv")}))
+    answer = advisor.predict({"columns": request_from(new, "answer", task)["columns"][::-1]})
+    scope = {}
+    exec(out["code"], scope)
+    expected = scope["pipeline"].predict(new.drop(columns="answer"))
+    if task == "regression":
+        assert answer["predictions"] == pytest.approx(list(expected), rel=1e-5)
+    else:
+        assert answer["predictions"] == list(expected)
+    json.dumps(answer)
+
+
+def test_rows_unlike_the_learning_rows_are_counted(mixed):
+    advisor.run(request_from(mixed, "answer", "classification"))
+    new = mixed.head(3).copy()
+    new["signal"], new["colour"] = [0.0, 99.0, 0.0], ["red", "mauve", "red"]
+    unfamiliar = advisor.predict({"columns": request_from(new, "answer", "classification")["columns"]})["unfamiliar"]
+    assert unfamiliar["rows"] == 1
+    assert {c["name"] for c in unfamiliar["columns"]} == {"signal", "colour"}
+
+
+def test_predicting_before_a_test_is_refused():
+    advisor._LAST.clear()
+    with pytest.raises(advisor.AdvisorError, match="Run the test first"):
+        advisor.predict({"columns": []})

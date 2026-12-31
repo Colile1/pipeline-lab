@@ -30,7 +30,7 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 // Above this, a score is more often a leaked answer than a good model.
 const TOO_GOOD = 0.99;
 
-const state = { file: null, uses: {}, findings: [], repeats: [], dropRepeats: false, worker: null, startedAt: 0 };
+const state = { file: null, uses: {}, findings: [], answer: null, repeats: [], dropRepeats: false, worker: null, startedAt: 0 };
 const CARDS = ["columns-card", "health-card", "evidence-card", "test-card"];
 const byId = (id) => document.getElementById(id);
 const optionName = (choice, option) => OPTION_NAMES[`${choice}:${option}`] || option;
@@ -92,20 +92,26 @@ function useText(text, filename, target = null) {
   targetChanged();
 }
 
-async function useFile(file) {
-  if (!file) return;
+/** The text of a chosen file. Raises an Error to show when it is too large. */
+async function readText(file) {
   if (file.size > MAX_FILE_BYTES) {
-    showBanner(byId("file-banner"), `${file.name} is larger than 20 MB. Save a sample of the rows and try that.`);
-    return;
+    throw new Error(`${file.name} is larger than 20 MB. Save a sample of the rows and try that.`);
   }
   const bytes = await file.arrayBuffer();
-  let text;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    text = new TextDecoder("windows-1252").decode(bytes); // older Excel exports
+    return new TextDecoder("windows-1252").decode(bytes); // older Excel exports
   }
-  useText(text, file.name);
+}
+
+async function useFile(file) {
+  if (!file) return;
+  try {
+    useText(await readText(file), file.name);
+  } catch (err) {
+    showBanner(byId("file-banner"), err.message);
+  }
 }
 
 async function useExample(name, target) {
@@ -360,6 +366,7 @@ function startTest() {
   state.worker.onmessage = ({ data }) => {
     if (data.type === "status") byId("progress-text").textContent = data.text;
     else if (data.type === "progress") showProgress(data);
+    else if (data.type === "predictions") state.answer(data);
     else {
       setRunning(false);
       if (data.type === "error") showBanner(banner, data.message);
@@ -375,6 +382,15 @@ function startTest() {
         drop_repeats: state.dropRepeats,
       },
     },
+  });
+}
+
+/** Ask the engine that ran the test for predictions; it still holds the rows. */
+function askForPredictions(columns) {
+  return new Promise((resolve, reject) => {
+    if (!state.worker) { reject(new Error("The model is no longer loaded. Run the test again first.")); return; }
+    state.answer = ({ answer, message }) => (answer ? resolve(answer) : reject(new Error(message)));
+    state.worker.postMessage({ predict: { columns } });
   });
 }
 
@@ -398,6 +414,7 @@ function verdictText(result, targetName) {
   const best = result.models.find((m) => m.model === result.best_model);
   const name = modelName(result.best_model, result.task);
   const beats = (a, b) => (result.higher_is_better ? a > b : a < b);
+  const useful = true;
   const measured = result.holdout || {
     recommended: best.final.mean, plain: best.plain.mean, guess: result.guess,
   };
@@ -407,15 +424,15 @@ function verdictText(result, targetName) {
   }
   const kept = best.final.kept.map((k) => optionName(k.component, k.level));
   if (!kept.length) {
-    return { kind: "null", text: `Use ${name} with plain preparation. No change tested was reliably better for it`
+    return { useful, kind: "null", text: `Use ${name} with plain preparation. No change tested was reliably better for it`
       + (best.plain.notes.length ? "." : ", so the extra steps are not worth adding.") };
   }
   const steps = kept.join(" and ");
   if (result.holdout && !beats(measured.recommended, measured.plain)) {
-    return { kind: "unclear", text: `${name} did best with ${steps}, but on rows it had never seen the change `
+    return { useful, kind: "unclear", text: `${name} did best with ${steps}, but on rows it had never seen the change `
       + "made no improvement. Treat it as a tie and prefer the plain version." };
   }
-  return { kind: "positive", text: `Use ${name} with ${steps}. It was reliably better than plain preparation.` };
+  return { useful, kind: "positive", text: `Use ${name} with ${steps}. It was reliably better than plain preparation.` };
 }
 
 /** Say when the recommended model stopped early, and which scaling lets it finish. */
@@ -473,6 +490,8 @@ function showResult(result, choice) {
   const models = modelsCard(result, measure, digits);
   holder.appendChild(codeCard(result));
   holder.appendChild(reportCard(result, choice, verdict.text, models.querySelector("figure")));
+  // A model no better than guessing has nothing to offer on new rows.
+  if (verdict.useful) holder.appendChild(predictCard(result, choice, askForPredictions));
   holder.appendChild(models);
   holder.hidden = false;
   holder.focus({ preventScroll: true });

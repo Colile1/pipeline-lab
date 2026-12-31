@@ -15,6 +15,20 @@ about it, and what the model says about new cases. The audience chosen is
 students and researchers with one small dataset. That is a judgement; no users
 have been asked yet.
 
+### Predictions for a second file
+- **Why:** asked for a more useful tool. Until now the last step needed someone
+  who could run Python. Now a person who does not write code can use the result.
+- **How:** the recommended pipeline is fitted again on every row given, those
+  set aside included, and fills in the answer for a second file. That file is
+  read by the first file's rules, so a code such as 007 stays text. Rows with
+  values the model never met are counted and named.
+- **Decided against:** a percentage beside each prediction, which would look
+  more certain than it is. Nothing is offered when the model is no better than
+  guessing.
+- **Checked by:** the predictions equal those of the downloaded script on the
+  same rows. A browser run covered a wrong file, an impossible age and the
+  download.
+
 ### Report and draft text for a finished test
 - **Why:** asked for a more useful tool. Students and researchers must write up
   what they did, and that is harder than running it.

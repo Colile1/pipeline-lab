@@ -50,6 +50,10 @@ MODELS = ("logreg", "svm", "random_forest", "gradient_boosting")
 PRIMARY = {"classification": "f1", "regression": "rmse"}
 
 
+# The rows and recommendation of the last test, for predict().
+_LAST: dict = {}
+
+
 class AdvisorError(ValueError):
     """The dataset cannot be tested; the message is written for the visitor."""
 
@@ -185,8 +189,10 @@ def run(request: dict, on_progress=None) -> dict:
         raise AdvisorError("No model could be scored on this data: " + results[0]["error"])
     best = (max if higher else min)(scored, key=lambda r: r["final"]["mean"])
 
-    X_fit, y_fit = X_dev, y_dev
-    final = _fit(X_fit, y_fit, task, best["model"], best["final"]["levels"])
+    final = _fit(X_dev, y_dev, task, best["model"], best["final"]["levels"])
+    _LAST.clear()
+    _LAST.update(X=X.drop(columns=empty), y=y, task=task, model=best["model"],
+                 levels=best["final"]["levels"])
     counts = selected_feature_counts(final)
     return {
         "task": task,
@@ -209,6 +215,38 @@ def run(request: dict, on_progress=None) -> dict:
         ),
         "versions": {"scikit-learn": sklearn.__version__, "pandas": pd.__version__,
                      "numpy": np.__version__},
+    }
+
+
+def predict(request: dict) -> dict:
+    """Predict new rows with the pipeline the last test recommended.
+
+    The pipeline is fitted again on every row of the last test, those set
+    aside included: they have done their work once the score is known.
+    Inputs: request - {"columns"} as for run(), holding the same features.
+    Output: {"predictions", "unfamiliar": {"rows", "columns"}}, where an
+    unfamiliar row holds a value outside what the model learned from.
+    Raises: AdvisorError when no test has been run.
+    """
+    if not _LAST:
+        raise AdvisorError("Run the test first, so there is a model to predict with.")
+    if "fitted" not in _LAST:
+        _LAST["fitted"] = _fit(*(_LAST[k] for k in ("X", "y", "task", "model", "levels")))
+    known = _LAST["X"]
+    new = build_frame(request["columns"])[list(known.columns)]
+    roles = column_roles(known)
+    odd = pd.DataFrame({
+        c: (new[c].lt(known[c].min()) | new[c].gt(known[c].max())) if c in roles.numeric
+        else (new[c].notna() & ~new[c].isin(known[c].dropna().unique()))
+        for c in known.columns})
+    columns = [{"name": c, "kind": "number" if c in roles.numeric else "category",
+                "rows": int(odd[c].sum())} for c in known.columns if odd[c].any()]
+    answers = _LAST["fitted"].predict(new)
+    return {
+        "predictions": [str(a) if _LAST["task"] == "classification" else float(f"{a:.6g}")
+                        for a in answers],
+        "unfamiliar": {"rows": int(odd.any(axis=1).sum()),
+                       "columns": sorted(columns, key=lambda c: -c["rows"])},
     }
 
 

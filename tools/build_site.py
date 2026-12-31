@@ -37,7 +37,7 @@ PAGES = {
     "dashboard": "dashboard.html", "guide": "guide.html",
 }
 SCRIPTS = ("common.js", "analysis-common.js", "static-api.js", "home.js", "csv.js", "health.js", "report.js",
-           "check.js", "check-worker.js", "summary.js", "findings.js", "explorer.js", "dashboard.js")
+           "predict.js", "check.js", "check-worker.js", "summary.js", "findings.js", "explorer.js", "dashboard.js")
 # The columns the explorer can plot or list. Machine names, paths and
 # configuration text stay out of the public copy.
 RUN_COLUMNS = (

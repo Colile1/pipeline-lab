@@ -39,6 +39,10 @@ for (const [, name, targetName] of examples) {
   const best = result.models.find((m) => m.model === result.best_model);
   console.log(`${name}: ${((performance.now() - before) / 1000).toFixed(1)} s, ${result.best_model}, kept `
     + `${best.final.kept.map((k) => k.level).join("+") || "nothing"}, held-out ${JSON.stringify(result.holdout)}`);
+  const columns = request.columns.map((c) => ({ ...c, values: c.values.slice(0, 5) }));
+  python.globals.set("request_json", JSON.stringify({ columns }));
+  const { predictions } = JSON.parse(python.runPython("json.dumps(advisor.predict(json.loads(request_json)), allow_nan=False)"));
+  assert.equal(predictions.length, 5, `${name}: predictions are missing`);
   const beats = result.higher_is_better ? (a, b) => a > b : (a, b) => a < b;
   assert.ok(beats(result.holdout.recommended, result.holdout.guess), `${name}: no better than guessing`);
 }

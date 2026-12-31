@@ -54,11 +54,14 @@ const COMMA_NUMBER = /^[+-]?\d+,\d+$/;
 
 /**
  * Parse CSV text into typed columns.
+ * Inputs: text; kinds - {column: kind} already decided by an earlier file,
+ * so a second file is read the same way; keepRows - also return the cells
+ * as written, as `raw`.
  * Output: {delimiter, decimal, rows, columns: [{name, kind, values}]} with
  * null for a missing cell and kind "number" or "category".
  * Raises: an Error worded for the person who chose the file.
  */
-function parseCsv(text) {
+function parseCsv(text, { kinds = {}, keepRows = false } = {}) {
   const clean = text.replace(/^\uFEFF/, "");
   const delimiter = detectDelimiter(clean);
   const [header, ...body] = splitCsv(clean, delimiter);
@@ -91,14 +94,20 @@ function parseCsv(text) {
   const isNumber = (v) => PLAIN_NUMBER.test(v) || (commaDecimals && COMMA_NUMBER.test(v));
   const columns = names.map((name, c) => {
     const present = raw[c].filter((v) => v !== null);
-    const number = present.length > 0 && present.every(isNumber);
+    if (kinds[name] === "number") {
+      const bad = raw[c].findIndex((v) => v !== null && !isNumber(v));
+      if (bad >= 0) {
+        throw new Error(`"${name}" holds numbers in the first file, but data row ${bad + 1} here has "${raw[c][bad]}".`);
+      }
+    }
+    const number = kinds[name] ? kinds[name] === "number" : present.length > 0 && present.every(isNumber);
     return {
       name,
       kind: number ? "number" : "category",
       values: number ? raw[c].map((v) => (v === null ? null : toNumber(v))) : raw[c],
     };
   });
-  return { delimiter, decimal: commaDecimals ? "," : ".", rows: body.length, columns };
+  return { delimiter, decimal: commaDecimals ? "," : ".", rows: body.length, columns, ...(keepRows ? { raw: body } : {}) };
 }
 
 /** Describe one column, with a reason when it should be ignored. */

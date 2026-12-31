@@ -3,7 +3,8 @@
 // A worker keeps the page responsive, and stopping a test is simply ending
 // the worker. Everything it loads comes from this site.
 //
-// Receives {request}. Sends {type: "status" | "progress" | "result" | "error"}.
+// Receives {request} for a test, or {predict} after one. Sends {type: "status" |
+// "progress" | "result" | "error"}, and "predictions" in reply to {predict}.
 import { loadPyodide } from "../../runtime/pyodide.mjs";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -53,7 +54,27 @@ async function start() {
   return python;
 }
 
+async function predict(request) {
+  try {
+    const python = await ready;
+    python.globals.set("request_json", JSON.stringify(request));
+    const answer = JSON.parse(python.runPython(`
+import json
+try:
+    answer = {"answer": advisor.predict(json.loads(request_json))}
+except advisor.AdvisorError as exc:
+    answer = {"message": str(exc)}
+json.dumps(answer, allow_nan=False)
+`));
+    say("predictions", answer);
+  } catch (err) {
+    const lines = String(err.message || err).trim().split("\n");
+    say("predictions", { message: `The rows could not be predicted: ${lines[lines.length - 1]}` });
+  }
+}
+
 self.onmessage = async (event) => {
+  if (event.data.predict) { await predict(event.data.predict); return; }
   try {
     ready = ready || start();
     const python = await ready;
