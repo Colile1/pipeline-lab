@@ -54,6 +54,10 @@
       <div class="table-scroll" id="columns-table"></div>
     </div>
   </details>
+  <details class="explainer" id="summary-detail">
+    <summary>Summary of every column</summary>
+    <div class="explainer-body" id="summary-table"></div>
+  </details>
 </section>
 
 <section class="card" id="health-card" aria-labelledby="step-health" hidden>
@@ -109,6 +113,7 @@
 <script src="{{ url_for('static', path='js/csv.js') }}"></script>
 <script src="{{ url_for('static', path='js/xlsx.js') }}"></script>
 <script src="{{ url_for('static', path='js/health.js') }}"></script>
+<script src="{{ url_for('static', path='js/describe.js') }}"></script>
 <script src="{{ url_for('static', path='js/report.js') }}"></script>
 <script src="{{ url_for('static', path='js/predict.js') }}"></script>
 <script src="{{ url_for('static', path='js/check.js') }}"></script>

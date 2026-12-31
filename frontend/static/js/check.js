@@ -223,9 +223,34 @@ function describe() {
   clearChildren(holder);
   if (notes.length) holder.appendChild(bulletList(notes));
   drawColumns(choice.target.name);
+  drawSummary();
   byId("linear-name").textContent = modelName("logreg", choice.task);
   drawHealth(choice);
   drawEvidence(choice, facts);
+}
+
+/** Summary tables of the columns in use, the one to predict last. */
+function summaryOf(choice) {
+  const target = { ...choice.target, kind: choice.task === "regression" ? "number" : "category" };
+  return summaryRows(describeData([...choice.features, target]));
+}
+
+function drawSummary() {
+  const holder = byId("summary-table");
+  clearChildren(holder);
+  if (!byId("summary-detail").open) return; // worked out only when someone looks
+  const [numbers, categories] = summaryOf(currentChoice());
+  holder.appendChild(paragraph("The columns in use, over the rows that have an answer. This is often the first table in a "
+    + "write-up, and it is in the report too."));
+  [["Numbers", numbers, "summary-numbers.csv"], ["Categories", categories, "summary-categories.csv"]].forEach(([title, rows, name]) => {
+    if (!rows.length) return;
+    holder.appendChild(heading(title, 3, "check-title"));
+    holder.appendChild(scrollingTable(rows));
+    const line = document.createElement("p");
+    line.className = "button-row";
+    line.appendChild(button(`Download ${title.toLowerCase()} as CSV`, () => downloadCsv(rows, name)));
+    holder.appendChild(line);
+  });
 }
 
 // ------------------------------------------------------ step 3: data check
@@ -584,7 +609,7 @@ function copyButton(text) {
 function reportCard(result, choice, verdict, figure) {
   const numeric = choice.features.filter((c) => c.kind === "number").length;
   const context = {
-    filename: state.file.filename, target: choice.target.name, verdict, findings: state.findings,
+    filename: state.file.filename, target: choice.target.name, verdict, findings: state.findings, summary: summaryOf(choice),
     numeric, categorical: choice.features.length - numeric,
     leftOut: state.file.columns.map((c) => c.name)
       .filter((name) => name !== choice.target.name && state.uses[name] === "ignore"),
@@ -662,6 +687,7 @@ document.addEventListener("DOMContentLoaded", () => {
     node.addEventListener("click", () => useExample(node.dataset.example, node.dataset.target)));
   byId("target").addEventListener("change", targetChanged);
   byId("task").addEventListener("change", describe);
+  byId("summary-detail").addEventListener("toggle", drawSummary);
   byId("start").addEventListener("click", startTest);
   byId("stop").addEventListener("click", stopTest);
   const wanted = new URLSearchParams(window.location.search).get("example");

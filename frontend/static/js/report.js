@@ -4,7 +4,7 @@
 // number comes from the result the page is showing; nothing is worked out
 // again here. `context` is what the visitor chose:
 //   {filename, target, numeric, categorical, leftOut: [name],
-//    copiesLeftOut, findings, verdict, date}
+//    copiesLeftOut, findings, summary: [number rows, category rows], verdict, date}
 
 const METHOD_NAMES = {
   "scaling:standard": "standardisation", "scaling:minmax": "min-max scaling", "scaling:robust": "robust scaling",
@@ -150,6 +150,7 @@ ${section("Every change that was tested", tests.length ? htmlTable(tests) : "")}
 ${section("Draft methods text", `<p class="note">A starting point. Check it, put it in your own words, and follow your institution's rules
 on declaring the tools you used.</p>${paragraphs(methodsText(result, context))}`)}
 ${section("Draft results text", paragraphs(resultsText(result, context)))}
+${section("The data", (context.summary || []).filter((rows) => rows.length).map(htmlTable).join(""))}
 ${section("Problems found in the data", context.findings.length ? htmlTable(context.findings.map((f) => ({
     Level: f.level === "fix" ? "Fix first" : "Worth a look", Found: f.title, "Why it matters": f.why }))) : "<p>No common problems were found.</p>")}
 ${section("Limits", `<ul><li>This is one dataset. It cannot show that a step works in general.</li>

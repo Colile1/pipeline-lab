@@ -62,6 +62,8 @@ export async function visit(page, base, say = console.log) {
     buffer: Buffer.from([["outcome", "size", "answer"], ...rows].map((r) => r.join(",")).join("\n")) });
   await page.getByRole("button", { name: 'Leave out "outcome"' }).click();
   assert.doesNotMatch(await page.locator("#health").innerText(), /gives the answer away/);
+  await page.getByText("Summary of every column").click();
+  assert.match(await page.locator("#summary-table").innerText(), /size[\s\S]*answer/);
   say("the data check finds a planted problem and removes it when asked");
 
   await page.locator("#csv-file").setInputFiles(WORKBOOK);

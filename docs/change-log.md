@@ -13,6 +13,14 @@ The site could check, test, write up and predict. It could not say what the
 data looks like, which columns matter, where the model goes wrong or whether it
 would work on later data. Those are the questions a supervisor asks.
 
+### Summary of every column
+- **Why:** a table describing the data is usually the first one in a write-up,
+  and the site had all the numbers but showed none of them.
+- **How:** `describe.js` gives the count, gaps, mean, spread and quarters of each
+  number column, and the common values of each category. It is on the page, as a
+  CSV to download, and in the report. It is worked out only when opened.
+- **Checked by:** comparing every figure with pandas on the heart example.
+
 ### GitHub visits the site in a real browser before and after each release
 - **Why:** clicks were only ever tested by hand on one laptop, and its internet
   connection failed during the last live check. More frequent releases need a

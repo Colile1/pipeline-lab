@@ -55,6 +55,11 @@ test("the report shows every score and cannot run anything from the file", () =>
   assert.doesNotMatch(html, /undefined|NaN|<script|<[^>]* src=|https?:\/\/(?!colile1)/);
 });
 
+test("the summary of the data is in the report", () => {
+  const html = js.buildReport(result(), context({ summary: [[{ Column: "age", Mean: "54.44" }], []] }));
+  assert.match(html, /The data<\/h2><table>.*age.*54\.44/);
+});
+
 test("a model that failed is left out rather than breaking the report", () => {
   const broken = result();
   broken.models.push({ model: "logreg", error: "ValueError: no", plain: null, tests: [], final: null });
