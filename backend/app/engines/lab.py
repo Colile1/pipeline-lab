@@ -7,13 +7,31 @@
 # key is "logistic" -- a bug that survived three build steps because
 # nothing executed a real run. Importing makes that class of drift
 # impossible.
+import os
 import sys
 from pathlib import Path
 
 from ..core.errors import ConfigValidationError
 
-# The engine lives beside the two research repos, not inside this app.
-REPO_ROOT = Path(__file__).resolve().parents[5] / "pipeline-lab-engine"
+
+def find_engine_root() -> Path:
+    """Locate the engine repository.
+
+    Order: the PIPELINE_LAB_ENGINE environment variable, a checkout beside
+    this repository, then one level further up, where the study kept it.
+    Output: the first that exists, or the expected sibling path so error
+    messages name the place a new user should clone it to.
+    """
+    configured = os.environ.get("PIPELINE_LAB_ENGINE")
+    if configured:
+        return Path(configured).resolve()
+    parents = Path(__file__).resolve().parents
+    candidates = [parents[depth] / "pipeline-lab-engine"
+                  for depth in (4, 5) if depth < len(parents)]
+    return next((path for path in candidates if path.is_dir()), candidates[0])
+
+
+REPO_ROOT = find_engine_root()
 
 
 def _engine_src() -> str:

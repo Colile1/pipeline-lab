@@ -159,8 +159,13 @@ def reference_for(component: str, rows: list[dict]) -> tuple[str | None, tuple, 
 
 
 def analyse(config_name: str, metric: str, task_type: str,
-            model: str | None = None, alpha: float = ALPHA) -> dict:
-    """Run the full framework over one sweep and return a stated finding."""
+            model: str | None = None, alpha: float = ALPHA,
+            rows: list[dict] | None = None) -> dict:
+    """Run the full framework over one sweep and return a stated finding.
+
+    rows - the sweep's succeeded runs, when the caller already has them;
+    reading them again for every model and metric made a sweep take minutes.
+    """
     if not scipy_available():
         return {
             "available": False,
@@ -169,8 +174,9 @@ def analyse(config_name: str, metric: str, task_type: str,
                       "are recorded measurements and are unaffected.",
         }
 
-    data = catalogue.runs(config_name=config_name, status="succeeded", limit=2000)
-    rows = [r for r in data["rows"] if r["task_type"] == task_type]
+    if rows is None:
+        rows = catalogue.runs(config_name=config_name, status="succeeded", limit=2000)["rows"]
+    rows = [r for r in rows if r["task_type"] == task_type]
     if model:
         rows = [r for r in rows if r["model"] == model]
     if not rows:
@@ -298,7 +304,7 @@ def headline(config_name: str) -> list[dict]:
         models = sorted({r["model"] for r in rows if r["task_type"] == task})
         for model in models:
             for metric in metrics:
-                found = analyse(config_name, metric, task, model)
+                found = analyse(config_name, metric, task, model, rows=rows)
                 if found.get("available"):
                     out.append(found)
     return out
