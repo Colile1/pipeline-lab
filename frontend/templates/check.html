@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Check your data - Pipeline Lab{% endblock %}
+{% block description %}Upload a CSV and find out which preparation steps help. Runs in your browser, so your data stays on your computer.{% endblock %}
+{% block breadcrumb %}Check your data{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="step-file">
+  <h1 class="card-title" id="step-file">1. Choose your data</h1>
+  <p class="card-body">
+    A CSV with a header row: one row per case, one column per fact, and one
+    column you want to predict. The file is read by this page and is never
+    uploaded.
+  </p>
+  <div class="field-row">
+    <label for="csv-file">CSV file (up to 20 MB)</label>
+    <input type="file" id="csv-file" accept=".csv,.tsv,.txt,text/csv">
+  </div>
+  <p class="row-note">Or try a public dataset:</p>
+  <p class="button-row">
+    <button type="button" class="btn-secondary example" data-example="heart-disease" data-target="narrowed_artery">Heart disease</button>
+    <button type="button" class="btn-secondary example" data-example="horse-colic" data-target="surgical_lesion">Horse colic, with many gaps</button>
+    <button type="button" class="btn-secondary example" data-example="concrete-strength" data-target="strength">Concrete strength, a number</button>
+  </p>
+  <div id="file-banner" role="status"></div>
+</section>
+
+<section class="card" id="columns-card" aria-labelledby="step-columns" hidden>
+  <h2 class="card-title" id="step-columns">2. Say what to predict</h2>
+  <div class="shared-settings">
+    <div class="field-group grow">
+      <label for="target">Column to predict</label>
+      <select id="target"></select>
+    </div>
+    <div class="field-group grow">
+      <label for="task">Kind of answer</label>
+      <select id="task">
+        <option value="classification">A category (yes or no, red or blue)</option>
+        <option value="regression">A number (a price, a weight)</option>
+      </select>
+    </div>
+  </div>
+  <div class="stat-strip" id="profile"></div>
+  <div id="column-notes"></div>
+  <details class="explainer" id="columns-detail">
+    <summary>Check how each column will be used</summary>
+    <div class="explainer-body">
+      <p>Set a column to ignore if you would not know its value at the moment
+        you need the prediction. Leaving such a column in is the most common
+        reason a model looks brilliant and then fails.</p>
+      <div class="table-scroll" id="columns-table"></div>
+    </div>
+  </details>
+</section>
+
+<section class="card" id="evidence-card" aria-labelledby="step-evidence" hidden>
+  <h2 class="card-title" id="step-evidence">3. What the recorded experiments suggest</h2>
+  <p class="card-body">
+    Before testing anything on your data, this is what happened on public
+    datasets with the same kind of answer. "Like yours" means the five
+    closest in number of rows, number of columns and share of categories.
+  </p>
+  <div id="evidence"></div>
+</section>
+
+<section class="card" id="test-card" aria-labelledby="step-test" hidden>
+  <h2 class="card-title" id="step-test">4. Test it on your data</h2>
+  <p class="card-body">
+    Each model is scored with plain preparation, then again with one thing
+    changed at a time. The first test downloads about 40 MB of tools, which
+    your browser then keeps.
+  </p>
+  <fieldset class="checkbox-group">
+    <legend>Models to test</legend>
+    <label class="checkbox-item"><input type="checkbox" name="model" value="logreg" checked> <span id="linear-name">Logistic regression</span></label>
+    <label class="checkbox-item"><input type="checkbox" name="model" value="svm" checked> Support vector machine</label>
+    <label class="checkbox-item"><input type="checkbox" name="model" value="random_forest" checked> Random forest</label>
+    <label class="checkbox-item"><input type="checkbox" name="model" value="gradient_boosting"> Gradient boosting (slowest)</label>
+  </fieldset>
+  <label class="checkbox-item"><input type="checkbox" id="include-selection"> Also test dropping half of the columns</label>
+  <p class="button-row">
+    <button type="button" class="btn-primary" id="start">Run the test</button>
+    <button type="button" class="btn-secondary" id="stop" hidden>Stop</button>
+  </p>
+  <div id="progress" hidden>
+    <progress id="progress-bar" max="1" aria-label="Test progress"></progress>
+    <p class="caption" id="progress-text" role="status"></p>
+  </div>
+  <div id="test-banner" role="alert"></div>
+</section>
+
+<section id="results" class="result-stack" aria-label="Results" tabindex="-1" hidden></section>
+{% endblock %}
+
+{% block page_js %}
+<script src="{{ url_for('static', path='js/analysis-common.js') }}"></script>
+<script src="{{ url_for('static', path='js/csv.js') }}"></script>
+<script src="{{ url_for('static', path='js/check.js') }}"></script>
+{% endblock %}

@@ -31,16 +31,17 @@ app.mount(
 )
 
 templates = Jinja2Templates(directory=FRONTEND_DIR / "templates")
+# tools/build_site.py sets these differently when it renders the public copy.
+templates.env.globals.update(
+    static_site=False,
+    page_url=lambda name: "/" if name == "home" else f"/{name}",
+)
 
 
 @app.get("/")
 def read_root(request: Request):
-    """Render the shell page so the app is provably alive.
-
-    Inputs: the incoming request (required by Jinja2Templates).
-    Output: the rendered base.html shell as an HTML response.
-    """
-    return templates.TemplateResponse(request, "base.html", {})
+    """Render the Home page: what this is and where to start."""
+    return templates.TemplateResponse(request, "home.html", {"active_page": "home"})
 
 
 @app.get("/datasets")

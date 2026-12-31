@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Pipeline Lab - which data preparation steps actually help?{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h1 class="page-title">Which data preparation steps actually help your model?</h1>
+  <p class="prose">
+    Scaling, filling gaps, encoding categories, dropping columns: most people
+    settle these by habit. Pipeline Lab measures them. It began as an honours
+    study at North-West University and now holds the results of
+    <strong id="home-runs">thousands of</strong> recorded experiments.
+  </p>
+  {% if static_site %}
+  <p class="prose">
+    Drop in a CSV and it will tell you which steps are worth taking on
+    <em>your</em> data, then hand you the scikit-learn code. The testing runs
+    inside your browser, so your file never leaves your computer.
+  </p>
+  <p class="button-row">
+    <a class="btn-primary" href="{{ page_url('check') }}">Check your data</a>
+    <a class="btn-secondary" href="{{ page_url('check') }}?example=heart-disease">Try it with an example</a>
+  </p>
+  {% else %}
+  <p class="button-row">
+    <a class="btn-primary" href="{{ page_url('dashboard') }}">Open the dashboard</a>
+    <a class="btn-secondary" href="{{ page_url('compose') }}">Compose an experiment</a>
+  </p>
+  {% endif %}
+  <div class="stat-strip" id="home-totals"></div>
+  <div id="home-banner"></div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">What the experiments found</h2>
+  <ul class="plain-list">
+    <li><strong>Most choices made no detectable difference.</strong> The ones
+      that did belonged to particular models, not to pipelines in general.</li>
+    <li><strong>Scaling matters for support vector machines and does nothing
+      for tree ensembles.</strong> Many tree results were identical to the last
+      decimal place.</li>
+    <li><strong>Many "significant" results did not repeat.</strong> With a
+      different random seed, only 35 percent of the missing-value findings
+      came back.</li>
+    <li><strong>One prediction was registered in advance, and it was not
+      confirmed.</strong> It is reported that way.</li>
+  </ul>
+  <p><a href="{{ page_url('summary') }}">Read the research summary</a></p>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Why trust the numbers</h2>
+  <ul class="plain-list">
+    <li>Every preparation step is fitted inside the training part of each
+      split, so nothing leaks from the rows used for testing. The test suite
+      builds a leaky pipeline on purpose and checks that it gets caught.</li>
+    <li>One thing changes at a time, so a difference can be traced to its
+      cause.</li>
+    <li>Results the study got wrong and withdrew are still shown, with the
+      reason.</li>
+  </ul>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script src="{{ url_for('static', path='js/home.js') }}"></script>
+{% endblock %}

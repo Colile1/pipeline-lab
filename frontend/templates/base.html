@@ -1,53 +1,76 @@
 <!-- Shared app shell: top bar, text-only left nav, content slot.
      Pages extend this with the content and page_js blocks below.
      Nav items are text labels only; no icon glyphs, so nothing depends on
-     an emoji font being installed or on a reader decoding a symbol. -->
+     an emoji font being installed or on a reader decoding a symbol.
+     static_site is true when tools/build_site.py renders the public copy,
+     which has no server and so leaves out the pages that launch jobs. -->
+{% macro nav(page, label) %}<li><a href="{{ page_url(page) }}"{% if active_page == page %} class="active" aria-current="page"{% endif %}>{{ label }}</a></li>{% endmacro %}
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if static_site %} data-static="true"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Pipeline Lab{% endblock %}</title>
+  <meta name="description" content="{% block description %}Find out which data preparation steps actually help your model, backed by thousands of recorded experiments.{% endblock %}">
+  {% if static_site %}
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Pipeline Lab">
+  <meta property="og:description" content="Drop in a CSV and find out which data preparation steps actually help. It runs in your browser; your data never leaves your computer.">
+  <meta property="og:url" content="{{ site_url }}">
+  <meta property="og:image" content="{{ site_url }}static/img/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  {% endif %}
+  <link rel="icon" href="{{ url_for('static', path='img/favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/theme.css') }}">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="app-bar">
-    <span class="app-name">Pipeline Lab</span>
+    <a class="app-name" href="{{ page_url('home') }}">Pipeline Lab</a>
     <span class="breadcrumb">{% block breadcrumb %}Home{% endblock %}</span>
   </header>
 
   <div class="shell">
-    <nav class="nav-rail">
-      <button class="nav-toggle" type="button" aria-label="Toggle navigation">Menu</button>
+    <nav class="nav-rail" aria-label="Main">
+      <button class="nav-toggle" type="button" aria-expanded="false">Menu</button>
       <ul>
-        <li><a href="/summary" class="{{ 'active' if active_page == 'summary' else '' }}">Research summary</a></li>
-        <li><a href="/dashboard" class="{{ 'active' if active_page == 'dashboard' else '' }}">Dashboard</a></li>
-        <li><a href="/findings" class="{{ 'active' if active_page == 'findings' else '' }}">Findings</a></li>
-        <li><a href="/explorer" class="{{ 'active' if active_page == 'explorer' else '' }}">Explorer</a></li>
+        {{ nav('home', 'Home') }}
+        {% if static_site %}
+        {{ nav('check', 'Check your data') }}
+        <li class="nav-divider"><span>The research</span></li>
+        {% endif %}
+        {{ nav('summary', 'Research summary') }}
+        {{ nav('findings', 'Findings') }}
+        {{ nav('explorer', 'Explorer') }}
+        {{ nav('dashboard', 'Dashboard') }}
+        {% if not static_site %}
         <li class="nav-divider"><span>Run experiments</span></li>
-        <li><a href="/compose" class="{{ 'active' if active_page == 'compose' else '' }}">Compose</a></li>
-        <li><a href="/network" class="{{ 'active' if active_page == 'network' else '' }}">Network</a></li>
-        <li><a href="/trends" class="{{ 'active' if active_page == 'trends' else '' }}">Trends</a></li>
+        {{ nav('compose', 'Compose') }}
+        {{ nav('network', 'Network') }}
+        {{ nav('trends', 'Trends') }}
         <li class="nav-divider"><span>Other engines</span></li>
-        <li><a href="/datasets" class="{{ 'active' if active_page == 'datasets' else '' }}">Datasets</a></li>
-        <li><a href="/experiment" class="{{ 'active' if active_page == 'experiment' else '' }}">New experiment</a></li>
-        <li><a href="/runs" class="{{ 'active' if active_page == 'runs' else '' }}">Runs</a></li>
-        <li><a href="/results" class="{{ 'active' if active_page == 'results' else '' }}">Results</a></li>
+        {{ nav('datasets', 'Datasets') }}
+        {{ nav('experiment', 'New experiment') }}
+        {{ nav('runs', 'Runs') }}
+        {{ nav('results', 'Results') }}
+        {% endif %}
         <li class="nav-divider"><span>Help</span></li>
-        <li><a href="/guide" class="{{ 'active' if active_page == 'guide' else '' }}">User guide</a></li>
+        {{ nav('guide', 'User guide') }}
+        {% if static_site %}
+        <li><a href="https://github.com/Colile1/pipeline-lab">Source code</a></li>
+        {% endif %}
       </ul>
     </nav>
 
-    <main class="content">
-      {% block content %}
-      <div class="card">
-        <p class="card-title">App shell is running</p>
-        <p class="card-body">Pick a page from the navigation.</p>
-      </div>
-      {% endblock %}
+    <main class="content" id="main">
+      {% block content %}{% endblock %}
     </main>
   </div>
 
+  {% if static_site %}
+  <script src="{{ url_for('static', path='js/static-api.js') }}"></script>
+  {% endif %}
   <script src="{{ url_for('static', path='js/common.js') }}"></script>
   {% block page_js %}{% endblock %}
 </body>

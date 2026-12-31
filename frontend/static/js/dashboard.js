@@ -17,21 +17,6 @@ const STAT_NOTES = {
   "Compute spent": "Total wall-clock time across every recorded run.",
 };
 
-function statTile(label, value, note) {
-  const tile = document.createElement("div");
-  tile.className = "stat-tile";
-  const v = document.createElement("div");
-  v.className = "stat-value";
-  v.textContent = value;
-  const l = document.createElement("div");
-  l.className = "stat-label";
-  l.textContent = label;
-  tile.appendChild(v);
-  tile.appendChild(l);
-  if (note) tile.title = note;
-  return tile;
-}
-
 async function renderOverview() {
   const target = document.getElementById("overview");
   const banner = document.getElementById("dash-banner");
@@ -112,13 +97,13 @@ function sweepRow(sweep) {
   actions.className = "sweep-actions";
   const findings = document.createElement("a");
   findings.className = "btn-secondary";
-  findings.href = `/findings?sweep=${encodeURIComponent(sweep.config_name)}`;
+  findings.href = pageUrl("findings", `sweep=${encodeURIComponent(sweep.config_name)}`);
   findings.textContent = "What did it find?";
   actions.appendChild(findings);
 
   const explore = document.createElement("a");
   explore.className = "btn-link";
-  explore.href = `/explorer?sweep=${encodeURIComponent(sweep.config_name)}`;
+  explore.href = pageUrl("explorer", `sweep=${encodeURIComponent(sweep.config_name)}`);
   explore.textContent = "Explore the numbers";
   actions.appendChild(explore);
   row.appendChild(actions);

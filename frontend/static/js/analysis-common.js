@@ -52,12 +52,13 @@ function watchRecord(onChange) {
         /* a render failure must not kill the watcher */
       }
     }
+    if (STATIC_SITE) return; // a published copy never changes under the reader
     timer = setTimeout(tick, pulse.running ? FAST : SLOW);
   }
 
   tick();
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && !stopped) {
+    if (!document.hidden && !stopped && !STATIC_SITE) {
       clearTimeout(timer);
       tick();
     }
@@ -184,7 +185,7 @@ const SERIES_COLOURS = [
  */
 function barChart(series, options = {}) {
   const {
-    xLabel = "", yLabel = "", higherIsBetter = true, caption = "",
+    xLabel = "", yLabel = "", higherIsBetter = true, caption = "", fromZero = false,
   } = options;
 
   const names = Object.keys(series);
@@ -207,7 +208,7 @@ function barChart(series, options = {}) {
   // Quantities that cannot be negative must not be drawn as if they
   // could: a time axis reaching -2.4 seconds reads as a bug and
   // undermines the chart beside it. Clamp to zero for those.
-  if (Math.min(...values) >= 0) lo = Math.max(0, lo);
+  if (Math.min(...values) >= 0) lo = fromZero ? 0 : Math.max(0, lo);
 
   const svg = svgEl("svg", {
     viewBox: `0 0 ${W} ${H}`, class: "chart",

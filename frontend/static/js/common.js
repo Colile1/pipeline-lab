@@ -6,6 +6,14 @@
 // comparison; two literals would silently drift apart.
 const EMPTY_CELL = "-";
 
+// True on the public copy, which has no server (see static-api.js).
+const STATIC_SITE = document.documentElement.dataset.static === "true";
+
+/** Link to a page by name, in the form this copy of the site uses. */
+function pageUrl(name, query = "") {
+  return (STATIC_SITE ? `${name}.html` : `/${name}`) + (query ? `?${query}` : "");
+}
+
 /**
  * Call a JSON API endpoint and return its parsed body.
  *
@@ -18,6 +26,7 @@ const EMPTY_CELL = "-";
  * caller can show the engine's own reason instead of a generic failure.
  */
 async function apiCall(path, options = {}) {
+  if (STATIC_SITE) return staticApi(path);
   const init = { ...options };
   if (init.body && !(init.body instanceof FormData)) {
     init.headers = { "Content-Type": "application/json", ...(init.headers || {}) };
@@ -129,10 +138,28 @@ function sortTableByColumn(table, colIndex) {
   rows.forEach((tr) => tbody.appendChild(tr));
 }
 
+/** One headline number with its label; note is shown on hover. */
+function statTile(label, value, note) {
+  const tile = document.createElement("div");
+  tile.className = "stat-tile";
+  const v = document.createElement("div");
+  v.className = "stat-value";
+  v.textContent = value;
+  const l = document.createElement("div");
+  l.className = "stat-label";
+  l.textContent = label;
+  tile.appendChild(v);
+  tile.appendChild(l);
+  if (note) tile.title = note;
+  return tile;
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const toggle = document.querySelector(".nav-toggle");
   const rail = document.querySelector(".nav-rail");
   if (toggle && rail) {
-    toggle.addEventListener("click", () => rail.classList.toggle("collapsed"));
+    toggle.addEventListener("click", () => {
+      toggle.setAttribute("aria-expanded", String(rail.classList.toggle("open")));
+    });
   }
 });

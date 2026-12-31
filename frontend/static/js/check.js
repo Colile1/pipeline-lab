@@ -1,0 +1,493 @@
+// check.js - the "Check your data" page: read a file, show what the record
+// suggests, then test the choices on the visitor's own rows.
+//
+// Reading and describing the file is csv.js. Scoring happens in
+// check-worker.js, which runs the research engine; this file only asks,
+// shows and explains.
+
+const MODEL_NAMES = {
+  logreg: "Logistic regression", svm: "Support vector machine",
+  random_forest: "Random forest", gradient_boosting: "Gradient boosting",
+};
+const OPTION_NAMES = {
+  "scaling:standard": "standard scaling", "scaling:minmax": "min-max scaling",
+  "scaling:robust": "robust scaling",
+  "imputation:median": "fill gaps with the median",
+  "imputation:knn": "fill gaps from similar rows (kNN)",
+  "encoding:ordinal": "number the categories (ordinal)", "encoding:target": "target encoding",
+  "selection:chi2": "keep half the columns (chi-square)",
+  "selection:mutual_info": "keep half the columns (mutual information)",
+  "selection:rfe": "keep half the columns (recursive elimination)",
+  "selection:lasso": "keep columns chosen by lasso",
+};
+const CHOICE_NAMES = {
+  scaling: "Scaling", imputation: "Filling gaps", encoding: "Encoding categories",
+  selection: "Dropping columns",
+};
+const MISSING_RATES = [0.05, 0.15, 0.3];
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+// Above this, a score is more often a leaked answer than a good model.
+const TOO_GOOD = 0.99;
+
+const state = { file: null, uses: {}, worker: null, startedAt: 0 };
+const byId = (id) => document.getElementById(id);
+const optionName = (choice, option) => OPTION_NAMES[`${choice}:${option}`] || option;
+
+function modelName(model, task) {
+  return model === "logreg" && task === "regression" ? "Linear regression" : MODEL_NAMES[model];
+}
+
+function button(text, onClick, className = "btn-secondary") {
+  const node = document.createElement("button");
+  node.type = "button";
+  node.className = className;
+  node.textContent = text;
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+function scrollingTable(rows) {
+  const wrap = document.createElement("div");
+  wrap.className = "table-scroll";
+  wrap.appendChild(buildTable(rows));
+  return wrap;
+}
+
+function card(title) {
+  const node = document.createElement("div");
+  node.className = "card";
+  const h = heading(title, 2, "card-title");
+  node.appendChild(h);
+  return node;
+}
+
+// ------------------------------------------------------------ step 1: file
+
+function useText(text, filename, target = null) {
+  stopTest();
+  ["columns-card", "evidence-card", "test-card", "results"].forEach((id) => { byId(id).hidden = true; });
+  try {
+    state.file = { ...parseCsv(text), filename };
+  } catch (err) {
+    state.file = null;
+    showBanner(byId("file-banner"), err.message);
+    return;
+  }
+  const { columns, rows } = state.file;
+  state.uses = {};
+  columns.forEach((c) => { state.uses[c.name] = describeColumn(c).ignore ? "ignore" : c.kind; });
+  showBanner(byId("file-banner"),
+    `${filename}: ${rows.toLocaleString("en-ZA")} rows and ${columns.length} columns.`, "info");
+
+  const select = byId("target");
+  clearChildren(select);
+  columns.forEach((c) => select.add(new Option(c.name, c.name)));
+  // The answer is usually the last column; the visitor can change it.
+  select.value = target || columns[columns.length - 1].name;
+  ["columns-card", "evidence-card", "test-card"].forEach((id) => { byId(id).hidden = false; });
+  targetChanged();
+}
+
+async function useFile(file) {
+  if (!file) return;
+  if (file.size > MAX_FILE_BYTES) {
+    showBanner(byId("file-banner"), `${file.name} is larger than 20 MB. Save a sample of the rows and try that.`);
+    return;
+  }
+  const bytes = await file.arrayBuffer();
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder("windows-1252").decode(bytes); // older Excel exports
+  }
+  useText(text, file.name);
+}
+
+async function useExample(name, target) {
+  byId("csv-file").value = "";
+  try {
+    const response = await fetch(`examples/${name}.csv`);
+    if (!response.ok) throw new Error(`The example could not be loaded (HTTP ${response.status}).`);
+    useText(await response.text(), `${name}.csv`, target);
+  } catch (err) {
+    showBanner(byId("file-banner"), err.message);
+  }
+}
+
+// --------------------------------------------------------- step 2: columns
+
+function targetChanged() {
+  const target = state.file.columns.find((c) => c.name === byId("target").value);
+  byId("task").value = inferTask(target);
+  byId("task").options[1].disabled = target.kind !== "number";
+  describe();
+}
+
+/** The chosen columns, without rows that have no answer to learn from. */
+function currentChoice() {
+  const target = state.file.columns.find((c) => c.name === byId("target").value);
+  const keep = target.values.map((v) => v !== null);
+  const only = (values) => values.filter((_, i) => keep[i]);
+  const features = state.file.columns
+    .filter((c) => c !== target && state.uses[c.name] !== "ignore")
+    .map((c) => ({ name: c.name, kind: state.uses[c.name], values: only(c.values) }));
+  return {
+    task: byId("task").value, features,
+    target: { name: target.name, values: only(target.values) },
+    unanswered: keep.filter((k) => !k).length,
+  };
+}
+
+function describe() {
+  stopTest();
+  byId("results").hidden = true;
+  const choice = currentChoice();
+  const facts = profile(choice.features, choice.target);
+  const tiles = byId("profile");
+  clearChildren(tiles);
+  [
+    ["Rows with an answer", facts.rows.toLocaleString("en-ZA")],
+    ["Number columns", facts.numeric],
+    ["Category columns", facts.categorical],
+    ["Cells missing", `${(100 * facts.missingShare).toFixed(1)}%`],
+  ].forEach(([label, value]) => tiles.appendChild(statTile(label, value)));
+
+  const notes = [];
+  if (choice.unanswered) {
+    notes.push(`${choice.unanswered} rows have nothing in "${choice.target.name}" and will be left out.`);
+  }
+  state.file.columns.forEach((c) => {
+    const { ignore } = describeColumn(c);
+    if (ignore && c.name !== choice.target.name && state.uses[c.name] === "ignore") {
+      notes.push(`"${c.name}" is ignored because ${ignore}.`);
+    }
+  });
+  if (facts.scaleRatio >= 100) {
+    notes.push(`One number column varies ${Math.round(facts.scaleRatio).toLocaleString("en-ZA")} times more `
+      + "than the typical one. Models that compare sizes can be misled by that, so watch the scaling result.");
+  }
+  const holder = byId("column-notes");
+  clearChildren(holder);
+  if (notes.length) holder.appendChild(bulletList(notes));
+  drawColumns(choice.target.name);
+  byId("linear-name").textContent = modelName("logreg", choice.task);
+  drawEvidence(choice, facts);
+}
+
+function drawColumns(targetName) {
+  const holder = byId("columns-table");
+  const rows = state.file.columns.filter((c) => c.name !== targetName);
+  clearChildren(holder);
+  if (!rows.length) return;
+  const table = buildTable(rows.map((c) => {
+    const { distinct, missing } = describeColumn(c);
+    return { Column: c.name, "Different values": distinct, Missing: missing, "Use as": "" };
+  }));
+  table.querySelectorAll("tbody tr").forEach((tr, i) => {
+    const column = rows[i];
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", `Use ${column.name} as`);
+    if (column.kind === "number") select.add(new Option("number", "number"));
+    select.add(new Option("category", "category"));
+    select.add(new Option("ignore", "ignore"));
+    select.value = state.uses[column.name];
+    select.addEventListener("change", () => {
+      state.uses[column.name] = select.value;
+      describe();
+      // The table was redrawn; put the reader back where they were.
+      byId("columns-table").querySelectorAll("select")[i].focus();
+    });
+    clearChildren(tr.lastElementChild);
+    tr.lastElementChild.appendChild(select);
+  });
+  holder.appendChild(table);
+}
+
+// -------------------------------------------------------- step 3: evidence
+
+async function drawEvidence(choice, facts) {
+  const holder = byId("evidence");
+  clearChildren(holder);
+  if (!choice.features.length) {
+    holder.appendChild(paragraph("Every column is set to ignore.", "muted"));
+    return;
+  }
+  let record;
+  try {
+    record = await loadSaved("evidence");
+  } catch (err) {
+    showBanner(holder, err.message);
+    return;
+  }
+  const similar = similarDatasets(record.datasets, facts, choice.task);
+  const missingRate = MISSING_RATES.reduce((best, rate) =>
+    (Math.abs(rate - facts.missingShare) < Math.abs(best - facts.missingShare) ? rate : best));
+  const relevant = [
+    facts.numeric && "scaling", facts.numericMissing && "imputation", facts.categorical && "encoding",
+  ].filter(Boolean);
+  const unit = choice.task === "regression" ? "% less error" : " points of macro-F1";
+
+  const rows = relevant.flatMap((name) => Object.keys(MODEL_NAMES).map((model) => {
+    const [best] = summariseEffects(record.effects,
+      { choice: name, model, task: choice.task, missingRate, similar });
+    if (!best) return null;
+    return {
+      Choice: CHOICE_NAMES[name], Model: modelName(model, choice.task),
+      "Best option on record": best.typical > 0 ? optionName(name, best.option) : "none beat plain",
+      "Typical gain": best.typical > 0 ? `${best.typical.toFixed(2)}${unit}` : "0",
+      "Helped on": `${best.helped} of ${best.total}`,
+      "Like yours": best.similarTotal ? `${best.similarHelped} of ${best.similarTotal}` : null,
+    };
+  }).filter(Boolean));
+  clearChildren(holder);
+  if (!rows.length) {
+    holder.appendChild(paragraph("The record holds nothing that applies to these columns.", "muted"));
+    return;
+  }
+  holder.appendChild(scrollingTable(rows));
+  holder.appendChild(explainer("How to read this", [
+    "Each row takes one model and one choice, and shows the option with the largest typical gain "
+    + "(the median) over plain preparation. Plain means no scaling, gaps filled with the average, and "
+    + "one column per category.",
+    "Picking the best option after the fact flatters it a little, and a small gain is often noise. "
+    + "Use this to decide what is worth testing, not as the answer.",
+    ...(facts.categorical ? ["Few of the recorded datasets have category columns, so the encoding rows "
+      + "rest on thin evidence."] : []),
+    ...(facts.numericMissing ? [`The gap-filling rows come from experiments where ${100 * missingRate} percent `
+      + "of the values were removed on purpose, the closest setting to your data."] : []),
+    `Recorded datasets most like yours: ${similar.join(", ")}.`,
+  ]));
+}
+
+// ------------------------------------------------------------ step 4: test
+
+function stopTest() {
+  if (state.worker) state.worker.terminate();
+  state.worker = null;
+  setRunning(false);
+}
+
+function setRunning(running) {
+  byId("start").disabled = running;
+  byId("stop").hidden = !running;
+  byId("progress").hidden = !running;
+}
+
+function startTest() {
+  const banner = byId("test-banner");
+  clearChildren(banner);
+  byId("results").hidden = true;
+  const choice = currentChoice();
+  const models = [...document.querySelectorAll('input[name="model"]:checked')].map((box) => box.value);
+  if (!models.length) { showBanner(banner, "Pick at least one model to test."); return; }
+  setRunning(true);
+  state.startedAt = 0;
+  byId("progress-bar").removeAttribute("value");
+  byId("progress-text").textContent = "Starting...";
+  if (!state.worker) {
+    state.worker = new Worker("static/js/check-worker.js", { type: "module" });
+  }
+  state.worker.onerror = () => {
+    stopTest();
+    showBanner(banner, "The test could not start in this browser. A current version of Chrome, Edge, "
+      + "Firefox or Safari is needed.");
+  };
+  state.worker.onmessage = ({ data }) => {
+    if (data.type === "status") byId("progress-text").textContent = data.text;
+    else if (data.type === "progress") showProgress(data);
+    else {
+      setRunning(false);
+      if (data.type === "error") showBanner(banner, data.message);
+      else showResult(data.result, choice.target.name);
+    }
+  };
+  state.worker.postMessage({
+    request: {
+      columns: choice.features, target: choice.target, task: choice.task, models,
+      include_selection: byId("include-selection").checked,
+      csv: {
+        filename: state.file.filename, delimiter: state.file.delimiter, decimal: state.file.decimal,
+      },
+    },
+  });
+}
+
+function showProgress({ done, total, label }) {
+  const now = performance.now();
+  if (!state.startedAt) state.startedAt = now;
+  const bar = byId("progress-bar");
+  bar.max = total;
+  bar.value = done;
+  // The first test starts the clock, so the estimate needs a second one.
+  const left = done > 1 ? ((now - state.startedAt) / (done - 1)) * (total - done) / 1000 : null;
+  const [model, ...rest] = label.split(": ");
+  byId("progress-text").textContent = `Test ${done} of ${total}: ${MODEL_NAMES[model] || model}, ${rest.join(": ")}`
+    + (left === null ? "" : `. About ${Math.max(1, Math.ceil(left))} seconds left.`);
+}
+
+// ----------------------------------------------------------------- results
+
+/** One honest sentence or two: what to do, and how sure the test is. */
+function verdictText(result, targetName) {
+  const best = result.models.find((m) => m.model === result.best_model);
+  const name = modelName(result.best_model, result.task);
+  const beats = (a, b) => (result.higher_is_better ? a > b : a < b);
+  const measured = result.holdout || {
+    recommended: best.final.mean, plain: best.plain.mean, guess: result.guess,
+  };
+  if (!beats(measured.recommended, measured.guess)) {
+    return { kind: "unclear", text: `Nothing tested predicts "${targetName}" better than always giving the `
+      + "same answer. These columns may not hold what is needed, and preparation cannot fix that." };
+  }
+  const kept = best.final.kept.map((k) => optionName(k.component, k.level));
+  if (!kept.length) {
+    return { kind: "null", text: `Use ${name} with plain preparation. No change tested was reliably better `
+      + "for it, so the extra steps are not worth adding." };
+  }
+  const steps = kept.join(" and ");
+  if (result.holdout && !beats(measured.recommended, measured.plain)) {
+    return { kind: "unclear", text: `${name} did best with ${steps}, but on rows it had never seen the change `
+      + "made no improvement. Treat it as a tie and prefer the plain version." };
+  }
+  return { kind: "positive", text: `Use ${name} with ${steps}. It was reliably better than plain preparation.` };
+}
+
+function showResult(result, targetName) {
+  const holder = byId("results");
+  clearChildren(holder);
+  const measure = result.task === "regression" ? "RMSE (average size of the error)" : "macro-F1";
+  const digits = result.task === "regression" ? 4 : 3;
+
+  const answer = card("What to do");
+  const verdict = verdictText(result, targetName);
+  answer.appendChild(paragraph(verdict.text, `verdict ${verdict.kind}`));
+  if (result.holdout) {
+    const tiles = document.createElement("div");
+    tiles.className = "stat-strip";
+    [["Recommended", "recommended"], ["Same model, plain preparation", "plain"],
+      ["Always giving the same answer", "guess"]].forEach(([label, key]) =>
+      tiles.appendChild(statTile(label, fmt(result.holdout[key], digits))));
+    answer.appendChild(tiles);
+    answer.appendChild(paragraph(`${measure} on ${result.holdout.rows} rows that were set aside before any `
+      + `testing. ${result.higher_is_better ? "Higher" : "Lower"} is better.`, "caption"));
+  } else {
+    answer.appendChild(paragraph("There were too few rows to set some aside for a final check, so treat "
+      + "these scores as optimistic.", "caption"));
+  }
+  const best = result.models.find((m) => m.model === result.best_model);
+  if (result.task === "classification" && best.final.mean >= TOO_GOOD) {
+    const warning = document.createElement("div");
+    showBanner(warning, "This score is unusually high. Check that no column gives the answer away, such as "
+      + "something recorded after the outcome was known.", "info");
+    answer.appendChild(warning);
+  }
+  if (result.rows_used < result.rows_supplied) {
+    answer.appendChild(paragraph(`To keep your browser responsive, ${result.rows_used.toLocaleString("en-ZA")} `
+      + `of your ${result.rows_supplied.toLocaleString("en-ZA")} rows were picked at random for this test.`, "caption"));
+  }
+  holder.appendChild(answer);
+  holder.appendChild(codeCard(result));
+  holder.appendChild(modelsCard(result, measure, digits));
+  holder.hidden = false;
+  holder.focus({ preventScroll: true });
+  holder.scrollIntoView({ block: "start" });
+}
+
+function save(text, filename, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function codeCard(result) {
+  const node = card("The code");
+  node.appendChild(paragraph("The recommended pipeline as a plain scikit-learn script. Put it beside your "
+    + "CSV and run it.", "card-body"));
+  const code = document.createElement("pre");
+  code.className = "code-view";
+  code.tabIndex = 0;
+  code.setAttribute("aria-label", "Recommended pipeline code");
+  code.textContent = result.code;
+  const row = document.createElement("p");
+  row.className = "button-row";
+  const copy = button("Copy", async () => {
+    try {
+      await navigator.clipboard.writeText(result.code);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Select the text and copy it";
+    }
+  });
+  row.appendChild(button("Download script", () => save(result.code, "pipeline.py", "text/x-python"), "btn-primary"));
+  row.appendChild(copy);
+  row.appendChild(button("Download all results", () => save(JSON.stringify(result, null, 2),
+    "pipeline-lab-results.json", "application/json")));
+  node.appendChild(row);
+  node.appendChild(code);
+  return node;
+}
+
+function modelsCard(result, measure, digits) {
+  const node = card("How the models compared");
+  const scored = result.models.filter((m) => !m.error);
+  const bars = (pick) => scored.map((m) => ({ x: modelName(m.model, result.task), mean: pick(m), n: result.folds }));
+  node.appendChild(barChart(
+    { "plain preparation": bars((m) => m.plain.mean), "after the changes kept": bars((m) => m.final.mean) },
+    {
+      xLabel: "model", yLabel: measure, higherIsBetter: result.higher_is_better, fromZero: true,
+      caption: `Average over ${result.folds} rounds of testing on ${result.rows_tested} rows. Always giving `
+        + `the same answer scores ${fmt(result.guess, digits)}.`,
+    },
+  ));
+  result.models.forEach((m) => {
+    const name = modelName(m.model, result.task);
+    if (m.error) {
+      node.appendChild(paragraph(`${name} could not be scored: ${m.error}`, "muted"));
+      return;
+    }
+    const kept = m.final.kept.map((k) => optionName(k.component, k.level)).join(", ") || "none";
+    const rows = m.tests.map((t) => (t.error
+      ? { Change: optionName(t.component, t.level), Score: "-", Gain: "-", "Rounds better": "-", Decision: `failed: ${t.error}` }
+      : {
+        Change: optionName(t.component, t.level),
+        Score: fmt(t.mean, digits),
+        Gain: (t.gain > 0 ? "+" : "") + fmt(t.gain, digits),
+        "Rounds better": `${t.wins} of ${t.folds}`,
+        Decision: t.identical ? "no effect" : t.kept ? "reliably better" : "not reliably better",
+      }));
+    const parts = rows.length ? [scrollingTable(rows)] : [paragraph("There was nothing to change for these columns.")];
+    if (m.plain.notes.length) {
+      parts.push(paragraph(`With plain preparation this model ${m.plain.notes.join(" and ")}, which scaling often fixes.`));
+    }
+    node.appendChild(explainer(`${name}: plain ${fmt(m.plain.mean, digits)}, `
+      + `final ${fmt(m.final.mean, digits)}. Changes kept: ${kept}`, parts));
+  });
+  node.appendChild(explainer("How a change earns its place", [
+    `A fifth of the rows is set aside first. The rest is split into ${result.folds} parts, and each part takes `
+    + "a turn as the test while the others are used for learning. Preparation is fitted on the learning rows only.",
+    `A change is kept when it wins at least ${Math.ceil(0.8 * result.folds)} of the ${result.folds} rounds and its `
+    + "average gain is larger than its own uncertainty (one standard error). That is a rule for choosing, not a "
+    + "proof: one dataset cannot show that a step works in general.",
+    "The winner is then scored once on the rows set aside. That is the number to quote, because the others were "
+    + "used to pick the winner.",
+    `Ran on scikit-learn ${result.versions["scikit-learn"]} in your browser. Your own version may differ in the last decimals.`,
+  ]));
+  return node;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  byId("csv-file").addEventListener("change", (event) => useFile(event.target.files[0]));
+  document.querySelectorAll(".example").forEach((node) =>
+    node.addEventListener("click", () => useExample(node.dataset.example, node.dataset.target)));
+  byId("target").addEventListener("change", targetChanged);
+  byId("task").addEventListener("change", describe);
+  byId("start").addEventListener("click", startTest);
+  byId("stop").addEventListener("click", stopTest);
+  const wanted = new URLSearchParams(window.location.search).get("example");
+  const example = [...document.querySelectorAll(".example")].find((node) => node.dataset.example === wanted);
+  if (example) example.click();
+});

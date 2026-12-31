@@ -90,11 +90,22 @@
 
 <div class="card wide">
   <p class="card-title">The pages, and when to use each</p>
+{% if static_site %}
+  <div class="guide-page">
+    <h3>Check your data</h3>
+    <p class="prose">
+      Start here if you have a CSV. It looks up what the recorded experiments
+      say about data like yours, then tests the choices on your own rows and
+      writes the scikit-learn code for the winner. Everything runs in your
+      browser; the file is never uploaded.
+    </p>
+  </div>
+{% endif %}
 
   <div class="guide-page">
     <h3>Dashboard</h3>
     <p class="prose">
-      Start here. It shows how many experiments have been run, how much
+      The overview. It shows how many experiments have been run, how much
       computing time they used, and a list of every experiment with a
       link into its results. If a sweep is running right now, the badge
       at the top says so and the page keeps itself up to date.
@@ -130,6 +141,7 @@
     </p>
   </div>
 
+{% if not static_site %}
   <div class="guide-page">
     <h3>Compose, Network, Trends</h3>
     <p class="prose">
@@ -140,6 +152,7 @@
       a single launched run.
     </p>
   </div>
+{% endif %}
 </div>
 
 <div class="card wide">
@@ -239,7 +252,14 @@
     Every run writes one row to a single database file, with 86 fields
     recording what was run, what it scored, how long it took, how much
     memory it used, and the exact machine and library versions that
-    produced it. Nothing on these pages is stored separately or cached:
+    produced it.
+{% if static_site %}
+    This public copy was generated from that file, which is
+    <a href="https://github.com/Colile1/pipeline-lab-engine/tree/master/outputs">published
+    with the engine</a>.
+  </p>
+{% else %}
+    Nothing on these pages is stored separately or cached:
     the website reads that file directly, read-only.
   </p>
   <p class="prose">
@@ -247,13 +267,14 @@
     here with no extra step, and why these pages cannot corrupt a run
     that is in progress.
   </p>
+{% endif %}
 
   <details class="explainer">
     <summary>Getting the data out</summary>
     <div class="explainer-body">
       <p>
         The Explorer has a <strong>Download CSV</strong> button that
-        exports every field of every row for the selected experiment, so
+        exports the rows for the selected experiment, so
         the numbers can be checked independently in a spreadsheet or
         statistics package.
       </p>

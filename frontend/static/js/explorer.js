@@ -157,7 +157,7 @@ async function drawTable(params) {
     target.appendChild(paragraph("No rows match.", "muted"));
     return;
   }
-  // A readable subset; the CSV carries all 86 fields.
+  // A readable subset; the CSV carries more fields.
   const columns = ["dataset", "model", "scaling", "imputation", "encoding",
     "selection", "tuning", "status", "accuracy_mean", "f1_mean",
     "rmse_mean", "wall_seconds", "peak_rss_mb"];
@@ -185,7 +185,7 @@ async function drawTable(params) {
     note.textContent =
       `Showing ${Math.min(shown, slim.length)} of ${data.total} recorded runs.`
       + (data.total > slim.length
-        ? ` The table loads at most ${slim.length}; the CSV has every field of every row.`
+        ? ` The table loads at most ${slim.length}; the CSV has every row.`
         : "");
     more.textContent = `Show ${Math.min(PAGE, slim.length - shown)} more`;
     more.hidden = shown >= slim.length;
