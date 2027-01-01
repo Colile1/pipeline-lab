@@ -24,4 +24,5 @@ and no promised reply time. Only the live version is supported.
 - There is no server and no account, and the pages may only connect to their own address.
 - The Python runtime is served from the same address, and every file in it is checked
   against a recorded SHA-256 when the site is built.
-- Every release is opened in a real browser first. A request to any other site stops it.
+- Every release is opened in three real browsers first. A request to any other site stops it.
+- The build tools are pinned to exact commits, and CodeQL scans the code every week.

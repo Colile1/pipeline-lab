@@ -155,7 +155,7 @@ export async function visit(page, base, say = console.log, axe = "") {
   say("a fault in the page is explained");
 
   // GitHub only shows the page for wrong addresses on the real site.
-  if (base.startsWith("https:")) {
+  if (new URL(base).hostname.endsWith(".github.io")) {
     const answer = await page.goto(`${base}no-such-page/at-all`, { waitUntil: "networkidle" });
     assert.equal(answer.status(), 404);
     await page.getByRole("heading", { name: "There is no page at this address" }).waitFor();

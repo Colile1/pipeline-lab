@@ -57,3 +57,16 @@ any recorded measure against any choice and exports the rows. The full record
 is a SQLite file in the engine's repository.
 
 **It worked when** a number on the site can be traced to the rows it came from.
+
+## Journey 4: "May we use this at work?" (someone who must approve it)
+
+| Step | What they ask | How the site answers |
+|---|---|---|
+| Opens the site at work | Does it run in our browser? | Every release is tested in Chromium, Firefox and Safari's engine |
+| Looks for the risk | Where does the data go? | Privacy says it stays on the computer, and how to check that |
+| Thinks of colleagues | Can everyone use it? | Each release is checked for accessibility faults, and About says what has not been tested |
+| Reads the small print | Who made it, and what is in it? | About, and Licences and credits |
+| Imagines a bad day | What if it breaks, or is wrong? | A problem form, a version on each page, and a list of what it cannot do |
+| Wants a private copy | May we run our own? | Not yet: the code has no licence. About says so |
+
+**It worked when** they can say yes or no without writing to the author.
