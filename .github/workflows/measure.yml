@@ -1,0 +1,55 @@
+name: Measure the guess rule
+
+# Started by hand only. Runs the advisor on thousands of made-up datasets to see
+# how often it recommends a model that has learned nothing. Publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long each process runs
+        default: "600"
+
+permissions:
+  contents: read
+
+env:
+  ENGINE_REF: 83d0c7d
+  # One thread each, so four processes share the machine fairly.
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: pipeline-lab }
+      - uses: actions/checkout@v4
+        with: { repository: Colile1/pipeline-lab-engine, path: pipeline-lab-engine, fetch-depth: 0 }
+      - run: git -C pipeline-lab-engine checkout --quiet "$ENGINE_REF"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: "**/requirements.txt" }
+      - run: pip install -q -r pipeline-lab/requirements.txt -r pipeline-lab-engine/requirements.txt
+      - name: Run four at once; every other part tests all four models
+        working-directory: pipeline-lab
+        env:
+          SECONDS_EACH: ${{ inputs.seconds }}
+          PART: ${{ matrix.part }}
+        run: |
+          models=$([ $((PART % 2)) -eq 1 ] && echo all || echo default)
+          pids=()
+          for p in 0 1 2 3; do
+            python browser/tests/guess_rule_models.py "part-$PART-$p.jsonl" $(((PART * 4 + p) * 100000)) "$SECONDS_EACH" "$models" &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          wc -l part-*.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: pipeline-lab/part-*.jsonl

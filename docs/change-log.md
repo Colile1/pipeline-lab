@@ -12,6 +12,15 @@ without an id are in the commit that added them (`git log -S"entry title"`).
 Many small research files hold several rows for one person. Mixing them lets a
 model recognise the person instead of learning anything true of the next one.
 
+### Measuring the guess rule with the real models
+- **Why:** the 6 to 9 percent in the entry below came from one simple classifier.
+  The site tries three or four models and several changes for each, and every
+  try is another chance to be lucky. Asked for by the author.
+- **How:** `guess_rule_models.py` runs the advisor itself on made-up data and
+  keeps the raw scores, so that any rule can be judged without running it
+  again. A workflow started by hand runs it on GitHub, because one run took
+  about 20 seconds on the author's laptop and thousands are needed.
+
 ### A useless model is no longer recommended
 - **Why:** found while testing groups. The site compared every model with always
   giving the same answer. Macro-F1 scores that near 0.33 for two even classes,
