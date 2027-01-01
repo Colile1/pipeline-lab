@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}What is new - Pipeline Lab{% endblock %}
+{% block description %}What changed in each version of Pipeline Lab.{% endblock %}
+{% block breadcrumb %}What is new{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h1 class="card-title">What is new</h1>
+  <p class="card-body">
+    The changes that matter to someone using the site. The reason for every
+    change is in the
+    <a href="https://github.com/Colile1/pipeline-lab/blob/master/docs/change-log.md">full change log</a>.
+  </p>
+</section>
+{% for entry in releases %}
+<section class="card">
+  <h2 class="card-title">{{ entry.version }}</h2>
+  <p class="caption">{{ entry.date }}</p>
+  <ul class="plain-list">
+    {% for change in entry.changes %}
+    <li>{{ change }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

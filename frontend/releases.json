@@ -1,0 +1,24 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "1 January 2027",
+    "changes": [
+      "New pages for privacy, contact, releases and licences, and a version number at the foot of every page.",
+      "The public datasets used as examples are now credited.",
+      "A link to report a problem. It carries the version, and never your data.",
+      "Easier to use with a keyboard or a screen reader, with darker blue text. Every release is now checked for accessibility faults."
+    ]
+  },
+  {
+    "version": "Before 1.0.0",
+    "date": "31 December 2026 to 1 January 2027",
+    "changes": [
+      "Opened to the public, with tests that run inside the browser.",
+      "A check for problems in the data, a report, predictions for new rows, and Excel files.",
+      "A summary of every column, where the model goes wrong, and which columns it relies on.",
+      "Testing in date order, and keeping rows that belong together on one side.",
+      "Kept results, which can be saved to a file and opened on another device.",
+      "Corrected: the site used to recommend some models that were only guessing. It now asks for a clear gain, and says \"could be luck\" when there is not one. Results from before this fix may be too hopeful."
+    ]
+  }
+]

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Privacy - Pipeline Lab{% endblock %}
+{% block description %}What Pipeline Lab does with your data: it stays on your computer. What is stored, where, and how to check.{% endblock %}
+{% block breadcrumb %}Privacy{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h1 class="card-title">Your data stays on your computer</h1>
+  <p class="prose">
+    When you choose a file, this page reads it and your own browser runs the
+    tests. Your file, its rows and its results are not sent to us or to anyone
+    else. There is no server here that could receive them.
+  </p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">What is stored, and where</h2>
+  <div class="table-scroll">
+  <table class="data-table wrap">
+    <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">How to remove it</th></tr></thead>
+    <tbody>
+      <tr><td>Your file</td><td>Only in the open page, until you close it or choose another file</td><td>Close the page</td></tr>
+      <tr><td>Results you chose to keep: the file name, column names, choices and scores, but no rows</td><td>In this browser, on this computer</td><td>Press "Remove" beside a result on "Check your data", or clear this site's data in your browser</td></tr>
+      <tr><td>The tools that run the tests, about 40 MB</td><td>In your browser's own store of downloaded files</td><td>Clear the browser's cached files</td></tr>
+      <tr><td>Reports, scripts and predictions you download</td><td>Wherever you save them</td><td>Delete them like any other file. Predictions contain your rows</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="prose">
+    Anyone who uses the same browser can see the results you kept. Other pages by
+    the same author at colile1.github.io share that storage, and none of
+    them is meant to read it.
+  </p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">What we do not do</h2>
+  <ul class="plain-list">
+    <li>No accounts, no cookies, no advertising and no visitor statistics.</li>
+    <li>Nothing is loaded from other websites.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">What others can see</h2>
+  <ul class="plain-list">
+    <li><strong>GitHub</strong> delivers these pages. It logs the internet
+      address of each visitor for security, as its
+      <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">page on data collection</a>
+      explains. We cannot see those logs.</li>
+    <li><strong>Problem reports</strong> are public on GitHub, under your GitHub
+      name. Do not put data in them.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Check it yourself</h2>
+  <ol class="guide-steps">
+    <li>Open "Check your data" and press F12. Choose the tab called Network.</li>
+    <li>Choose a file and run a test.</li>
+    <li>Every line in the list is a file coming to you from this site. None of them sends
+      your data out.</li>
+  </ol>
+  <p class="prose">
+    Each page also tells the browser to refuse connections to any other site. The
+    <a href="https://github.com/Colile1/pipeline-lab">source code</a> is open to read,
+    and every release is opened in a real browser that stops the release
+    if a page contacts another site.
+  </p>
+  <p class="caption">
+    Written for version {{ release.version }}. If this changes, the change will be listed under
+    <a href="{{ page_url('releases') }}">What is new</a>.
+  </p>
+</section>
+{% endblock %}

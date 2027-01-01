@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Page not found - Pipeline Lab{% endblock %}
+{% block breadcrumb %}Page not found{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h1 class="card-title">There is no page at this address</h1>
+  <p class="card-body">
+    The link may be old or mistyped. Go to the
+    <a href="{{ page_url('home') }}">home page</a> or
+    <a href="{{ page_url('check') }}">check your data</a>.
+  </p>
+</section>
+{% endblock %}

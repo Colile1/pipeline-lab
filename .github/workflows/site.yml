@@ -18,7 +18,7 @@ env:
   # The exact engine and run record the site is built from.
   ENGINE_REF: 83d0c7d
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
-  PLAYWRIGHT: playwright@1.66.1
+  VISIT_TOOLS: playwright@1.66.1 axe-core@4.14.1
 
 jobs:
   test:
@@ -83,7 +83,7 @@ jobs:
         working-directory: pipeline-lab
       - name: Visit every page in a real browser
         run: |
-          npm install --no-save --no-package-lock "$PLAYWRIGHT"
+          npm install --no-save --no-package-lock $VISIT_TOOLS
           npx playwright install --with-deps chromium
           node browser/tests/visit.mjs build/site
         working-directory: pipeline-lab
@@ -113,6 +113,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - run: |
-          npm install --no-save --no-package-lock "$PLAYWRIGHT"
+          npm install --no-save --no-package-lock $VISIT_TOOLS
           npx playwright install --with-deps chromium
           node browser/tests/visit.mjs https://colile1.github.io/pipeline-lab/

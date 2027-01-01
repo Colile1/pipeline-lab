@@ -13,6 +13,33 @@ The author asked for a site a company could rely on. The gap was not features. I
 was the questions a careful organisation asks first: who made this, is the data
 safe, does it work in our browser, and can the answer be believed?
 
+### Accessibility checked on every release
+- **Why:** organisations, and many universities, may only use tools that everyone can use.
+- **How:** the release visit now runs axe-core, a checker for the WCAG 2.1 A and AA
+  rules, on every page and on a finished result. It opens every folded part first. A
+  fault stops the release.
+- **Found and fixed:** blue words on a grey or blue tint were too pale, and a table wider than
+  the page could not be scrolled from the keyboard.
+- **Found by reading the code, because no checker sees it:** tables could only be
+  sorted with a mouse, some notes appeared only when a mouse rested on them, and many titles
+  were not marked as headings. All three are fixed.
+- **Limit:** a checker finds only some faults. Nobody has tried the site with a
+  screen reader yet.
+
+### Pages that answer "who made this, and is my data safe?"
+- **Why:** a careful visitor had nowhere to look. There was no privacy page, no
+  contact, no version number, and a wrong address gave GitHub's own error page.
+- **How:** new pages for privacy, about and contact, what is new, and licences, a page
+  for wrong addresses, and a footer with the version and the exact commit. The problem
+  form on GitHub asks people not to include data. `SECURITY.md` says what matters most.
+- **Found while writing it:** the site passes on thirteen programs by other people, and
+  three datasets that must be credited under their licence, and it mentioned none of
+  them. The licence list is now read out of the packages themselves during the
+  build, and a test fails if one is missing or if the runtime changes without it.
+- **Said plainly:** one person runs this, nothing is certified, and the code has no
+  licence yet. Results kept in the browser could be read by the author's other pages at
+  the same address.
+
 ### Measuring the guess rule on four more kinds of data
 - **Why:** the rule that says "could be luck" was only ever measured on answers with
   two classes. The site also predicts numbers and three or more classes, and tests

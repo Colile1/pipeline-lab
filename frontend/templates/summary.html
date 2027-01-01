@@ -5,7 +5,7 @@
 {% block content %}
 
 <div class="card">
-  <p class="card-title">What this research asked</p>
+  <h1 class="card-title">What this research asked</h1>
   <p class="card-body">
     Before a model is trained, a series of decisions is made about the data:
     how to turn categories into numbers, what to do about missing values,
@@ -25,7 +25,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">The main result: where preprocessing actually matters</p>
+  <h2 class="card-title">The main result: where preprocessing actually matters</h2>
   <p class="verdict" id="sensitivity-verdict">Loading...</p>
   <p class="card-body">
     Each number is how much the score moves when you change that one choice,
@@ -55,7 +55,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">Which factors produced a real, tested effect</p>
+  <h2 class="card-title">Which factors produced a real, tested effect</h2>
   <p class="card-body">
     The study's main pass tested 167 combinations of model, measure and
     experiment. In 31 of them the options differed overall, and 34 individual
@@ -77,7 +77,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">Scaling depends entirely on the model</p>
+  <h2 class="card-title">Scaling depends entirely on the model</h2>
   <p class="verdict">
     Scale your features for SVM and linear models. Do not bother for
     random forests or gradient boosting.
@@ -110,7 +110,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">Feature selection is usually harmless and occasionally destroys the model</p>
+  <h2 class="card-title">Feature selection is usually harmless and occasionally destroys the model</h2>
   <p class="verdict">
     Prefer recursive elimination over single-feature filters. The average
     case hides the risk.
@@ -127,7 +127,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">Tuning used the most computing time for the least evidence</p>
+  <h2 class="card-title">Tuning used the most computing time for the least evidence</h2>
   <p class="verdict">
     Budget hyperparameter tuning for gradient boosting. Treat it as optional
     elsewhere.
@@ -145,7 +145,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">What happened when the results were tested again</p>
+  <h2 class="card-title">What happened when the results were tested again</h2>
   <p class="verdict unclear">
     Many statistically significant results did not come back. Trust large
     effects seen on many datasets, and be wary of small ones.
@@ -169,7 +169,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">Two results the system caught and withdrew</p>
+  <h2 class="card-title">Two results the system caught and withdrew</h2>
   <p class="card-body">
     Both would have been reported as findings by a less instrumented study.
     They are included because a method that cannot catch its own errors
@@ -200,7 +200,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">Results do not depend on how they were measured</p>
+  <h2 class="card-title">Results do not depend on how they were measured</h2>
   <img class="figure" src="{{ url_for('static', path='figures/fig6_protocol_agreement.png') }}"
        alt="Scatter plot comparing accuracy under 10-fold cross-validation against
             accuracy under 30 repeated holdout splits. All points lie on the
@@ -213,7 +213,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">A limit that was discovered, not designed around</p>
+  <h2 class="card-title">A limit that was discovered, not designed around</h2>
   <p class="card-body">
     The feature-selection results included five cases where the overall test
     was clearly significant but no individual comparison survived. This was
@@ -230,7 +230,7 @@
 </div>
 
 <div class="card">
-  <p class="card-title">What to do with this</p>
+  <h2 class="card-title">What to do with this</h2>
   <ul class="card-body">
     <li>Scale features for SVM and linear models; skip it for tree ensembles.</li>
     <li>Treat scaling as a correctness issue when feature scales differ by

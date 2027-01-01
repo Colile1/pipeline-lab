@@ -14,6 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "build" / "site"
 sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "tools"))
 
 if not (SITE / "index.html").is_file():
     pytest.skip("no build/site yet; run tools/build_site.py", allow_module_level=True)
@@ -31,6 +32,39 @@ def test_every_local_link_and_file_exists(page):
             continue
         assert not link.startswith("/"), f"{link} would break under /pipeline-lab/"
         assert (SITE / re.split(r"[?#]", link)[0]).is_file(), f"{page.name} -> {link}"
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)
+def test_every_page_has_one_main_heading_and_the_version(page):
+    html = page.read_text(encoding="utf-8")
+    version = json.loads((ROOT / "frontend/releases.json").read_text(encoding="utf-8"))[0]["version"]
+    assert html.count("<h1") == 1
+    assert f">{version}</a>" in html.split('class="site-footer"')[1]
+
+
+def test_every_program_the_site_delivers_has_its_licence():
+    wheels = list((SITE / "runtime").glob("*.whl"))
+    if not wheels:
+        pytest.skip("built without the runtime")
+    page = (SITE / "licences.html").read_text(encoding="utf-8")
+    for wheel in wheels:
+        name, version = wheel.name.split("-")[:2]
+        text = SITE / "licences" / f"{name.lower().replace('_', '-')}.txt"
+        assert len(text.read_text(encoding="utf-8")) > 500, name
+        assert f"licences/{text.name}" in page and f"<td>{version}</td>" in page
+
+
+def test_the_kept_licence_texts_belong_to_the_runtime_in_use():
+    """Changing the runtime must bring its licence list along."""
+    import fetch_runtime
+    import site_info
+    parts = {part["name"]: part["version"] for part in site_info.RUNTIME_PARTS}
+    assert parts["Pyodide"] == fetch_runtime.VERSION
+    lock = SITE / "runtime" / "pyodide-lock.json"
+    if lock.is_file():
+        info = json.loads(lock.read_text(encoding="utf-8"))["info"]
+        assert info["python"] == parts["Python"]
+        assert info["platform"] == "emscripten_" + parts["Emscripten"].replace(".", "_")
 
 
 def test_nothing_about_the_study_machine_is_published():

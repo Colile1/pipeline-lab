@@ -64,8 +64,8 @@ function comparisonTable(finding) {
   table.className = "data-table";
   const head = document.createElement("thead");
   head.innerHTML = "<tr>"
-    + "<th>Option</th><th>Verdict</th><th>Typical change</th>"
-    + "<th>Datasets it helped</th><th>p (adjusted)</th></tr>";
+    + "<th scope=\"col\">Option</th><th scope=\"col\">Verdict</th><th scope=\"col\">Typical change (positive is better)</th>"
+    + "<th scope=\"col\">Datasets it helped</th><th scope=\"col\">p (adjusted)</th></tr>";
   table.appendChild(head);
   const body = document.createElement("tbody");
 
@@ -85,9 +85,6 @@ function comparisonTable(finding) {
     const change = document.createElement("td");
     const sign = effect.median_difference >= 0 ? "+" : "";
     change.textContent = `${sign}${fmt(effect.median_difference)}`;
-    change.title = finding.higher_is_better
-      ? "median change in the score; positive means better"
-      : "median reduction in error; positive means better";
     tr.appendChild(change);
 
     const wins = document.createElement("td");
@@ -95,8 +92,7 @@ function comparisonTable(finding) {
     tr.appendChild(wins);
 
     const p = document.createElement("td");
-    p.textContent = fmt(c.p_adjusted, 4);
-    p.title = `raw p = ${fmt(c.p_value, 5)}, Holm-adjusted = ${fmt(c.p_adjusted, 5)}`;
+    p.textContent = `${fmt(c.p_adjusted, 4)} (raw ${fmt(c.p_value, 4)})`;
     tr.appendChild(p);
 
     body.appendChild(tr);

@@ -1,0 +1,29 @@
+name: Report a problem
+description: Something on the site is wrong, confusing or does not work
+title: "Problem: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. **Please do not include your data**, or a picture that shows it.
+        For a security problem, read SECURITY.md first.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the foot of every page.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: Which page, which buttons, and roughly how many rows and columns. Does it happen with one of the example files?
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on Windows

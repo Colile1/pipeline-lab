@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Licences and credits - Pipeline Lab{% endblock %}
+{% block description %}The open-source software and public data that Pipeline Lab is built on.{% endblock %}
+{% block breadcrumb %}Licences and credits{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h1 class="card-title">Software by others</h1>
+  <p class="card-body">
+    This site delivers these programs to your browser, unchanged. Each keeps its
+    own licence. Several include smaller parts by other people, and their
+    licences are in the same text.
+  </p>
+  <div class="table-scroll">
+  <table class="data-table" id="components">
+    <thead><tr><th scope="col">Name</th><th scope="col">Version</th><th scope="col">Licence</th><th scope="col">More</th></tr></thead>
+    <tbody>
+      {% for part in components %}
+      <tr>
+        <td>{{ part.name }}</td><td>{{ part.version }}</td><td>{{ part.licence }}</td>
+        <td><a href="licences/{{ part.file }}" aria-label="Licence text of {{ part.name }}">Licence text</a>,
+          <a href="{{ part.source }}" aria-label="Source of {{ part.name }}">source</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Example data</h2>
+  <p class="card-body">
+    From the UCI Machine Learning Repository, under the
+    <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a>
+    licence. The copies came through OpenML, and
+    <a href="https://github.com/Colile1/pipeline-lab/blob/master/browser/examples/README.md">the changes made to them</a> are listed.
+  </p>
+  <ul class="plain-list">
+    <li>Janosi, A., Steinbrunn, W., Pfisterer, M. and Detrano, R. 1989. Heart Disease.
+      <a href="https://doi.org/10.24432/C52P4X">doi.org/10.24432/C52P4X</a></li>
+    <li>McLeish, M. and Cecile, M. 1989. Horse Colic.
+      <a href="https://doi.org/10.24432/C58W23">doi.org/10.24432/C58W23</a></li>
+    <li>Yeh, I. 1998. Concrete Compressive Strength.
+      <a href="https://doi.org/10.24432/C5PK67">doi.org/10.24432/C5PK67</a></li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Pipeline Lab itself</h2>
+  <p class="card-body">
+    Made by Colile Sibanda. The code can be read on
+    <a href="https://github.com/Colile1/pipeline-lab">GitHub</a>. It has no licence
+    yet, so ask before you reuse it.
+  </p>
+</section>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}About and contact - Pipeline Lab{% endblock %}
+{% block description %}Who made Pipeline Lab, what it can and cannot do, and how to report a problem.{% endblock %}
+{% block breadcrumb %}About and contact{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h1 class="card-title">About Pipeline Lab</h1>
+  <p class="prose">
+    Pipeline Lab helps you find out which data preparation steps are worth
+    keeping, on your own data. It was made by Colile Sibanda and began as an
+    honours research project at North-West University in 2026. The university
+    does not run it or vouch for it.
+  </p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">What it can and cannot do</h2>
+  <ul class="plain-list">
+    <li>It works on tables with one row per case, in CSV or Excel files of up to 20 MB.
+      It tests on at most 2 000 rows.</li>
+    <li>It compares four well-known kinds of model. Another kind may do better.</li>
+    <li>It shows how well a model predicts. It does not show what causes what.</li>
+    <li>It cannot tell whether your data is a fair picture of the people or things it
+      describes, or whether a model should be used at all.</li>
+    <li>Do not use it alone to decide about someone's health, money, job or rights.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Get help or report a problem</h2>
+  <p class="prose">
+    Use the <a href="{{ problem_url }}">problem form on GitHub</a>. You need a free
+    GitHub account, and reports are public, so describe the problem without
+    sharing your data. To report a security problem, follow the
+    <a href="https://github.com/Colile1/pipeline-lab/blob/master/SECURITY.md">security page</a>.
+  </p>
+  <p class="prose">
+    One person looks after this site in their own time. Reports are read, but there is no
+    promised reply time and no guarantee that the site will always be available.
+  </p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Accessibility</h2>
+  <p class="prose">
+    We want everyone to be able to use this site, and aim for the WCAG 2.1 AA
+    guidelines. Every release is checked with an automatic tool, and the pages can be used
+    with a keyboard. Such a tool finds only some problems, and the site has not yet been
+    tested by people who use a screen reader. If something gets in your way,
+    please report it.
+  </p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Using it in an organisation</h2>
+  <ul class="plain-list">
+    <li>Data stays in the browser. See <a href="{{ page_url('privacy') }}">Privacy</a>.</li>
+    <li>No installation or account is needed. The first test downloads about 40 MB.</li>
+    <li>The code can be read by anyone, but has no licence yet. Ask before you
+      copy it or run your own copy. Using this site is free.</li>
+    <li>It has not been certified or audited by an outside party.</li>
+  </ul>
+</section>
+{% endblock %}

@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from jinja2 import Environment, FileSystemLoader, select_autoescape  # noqa: E402
 
 import fetch_runtime  # noqa: E402
+import site_info  # noqa: E402
 from app.core import catalogue, evidence, findings  # noqa: E402
 from app.engines.lab import REPO_ROOT as ENGINE_ROOT  # noqa: E402
 
@@ -35,7 +36,10 @@ PAGES = {
     "home": "index.html", "check": "check.html", "summary": "summary.html",
     "findings": "findings.html", "explorer": "explorer.html",
     "dashboard": "dashboard.html", "guide": "guide.html",
+    "about": "about.html", "privacy": "privacy.html", "releases": "releases.html",
+    "licences": "licences.html",
 }
+PROBLEM_URL = "https://github.com/Colile1/pipeline-lab/issues/new?template=problem.yml&version="
 SCRIPTS = ("common.js", "analysis-common.js", "static-api.js", "home.js", "csv.js", "xlsx.js", "keep.js", "carry.js", "dates.js", "groups.js", "health.js",
            "describe.js", "understand.js", "report.js", "predict.js", "check.js", "check-worker.js", "summary.js", "findings.js", "explorer.js", "dashboard.js")
 # The columns the explorer can plot or list. Machine names, paths and
@@ -54,18 +58,26 @@ def write_json(path: Path, value) -> None:
                     encoding="utf-8")
 
 
-def render_pages(out: Path) -> None:
+def render_pages(out: Path, components: list[dict]) -> None:
     """Render each public template with links that work from any folder."""
+    releases = site_info.releases()
     templates = Environment(loader=FileSystemLoader(ROOT / "frontend" / "templates"),
                             autoescape=select_autoescape(["html"]))
     templates.globals.update(
         static_site=True, site_url=SITE_URL,
         url_for=lambda _name, path: f"static/{path}",
         page_url=lambda name: PAGES[name],
+        releases=releases, release=releases[0], commit=site_info.commit(),
+        problem_url=PROBLEM_URL + releases[0]["version"], components=components,
     )
     for page, filename in PAGES.items():
         html = templates.get_template(f"{page}.html").render(active_page=page)
         (out / filename).write_text(html, encoding="utf-8")
+    # GitHub shows this one at any wrong address, so its links must be complete.
+    missing = templates.get_template("404.html").render(
+        url_for=lambda _name, path: f"{SITE_URL}static/{path}",
+        page_url=lambda name: SITE_URL + PAGES[name])
+    (out / "404.html").write_text(missing, encoding="utf-8")
 
 
 def compact_runs() -> dict:
@@ -133,11 +145,12 @@ def build(out: Path, runtime: bool = True) -> Path:
         shutil.copy2(static / "js" / script, out / "static" / "js" / script)
     shutil.copytree(ROOT / "browser" / "examples", out / "examples",
                     ignore=shutil.ignore_patterns("*.md"))
-    render_pages(out)
+    packages = fetch_runtime.fetch() if runtime else fetch_runtime.DEFAULT_DIR
+    render_pages(out, site_info.write_licences(out / "licences", packages))
     export_data(out)
     pack_engine(out)
     if runtime:
-        shutil.copytree(fetch_runtime.fetch(), out / "runtime")
+        shutil.copytree(packages, out / "runtime")
     return out
 
 

@@ -87,9 +87,14 @@ function buildTable(rows) {
   const headRow = document.createElement("tr");
   columns.forEach((col, i) => {
     const th = document.createElement("th");
-    th.textContent = col;
+    th.scope = "col";
     th.dataset.col = String(i);
-    th.addEventListener("click", () => sortTableByColumn(table, i));
+    const sort = document.createElement("button");
+    sort.type = "button";
+    sort.className = "sort-button";
+    sort.textContent = col;
+    sort.addEventListener("click", () => sortTableByColumn(table, i));
+    th.appendChild(sort);
     headRow.appendChild(th);
   });
   thead.appendChild(headRow);
@@ -122,8 +127,12 @@ function sortTableByColumn(table, colIndex) {
   const rows = Array.from(tbody.querySelectorAll("tr"));
   const header = table.querySelectorAll("th")[colIndex];
   const ascending = header.dataset.sort !== "asc";
-  table.querySelectorAll("th").forEach((th) => delete th.dataset.sort);
+  table.querySelectorAll("th").forEach((th) => {
+    delete th.dataset.sort;
+    th.removeAttribute("aria-sort");
+  });
   header.dataset.sort = ascending ? "asc" : "desc";
+  header.setAttribute("aria-sort", ascending ? "ascending" : "descending");
 
   const valueOf = (tr) => tr.children[colIndex].textContent;
   const asNumber = (text) => (text === EMPTY_CELL ? NaN : Number(text));
@@ -138,7 +147,7 @@ function sortTableByColumn(table, colIndex) {
   rows.forEach((tr) => tbody.appendChild(tr));
 }
 
-/** One headline number with its label; note is shown on hover. */
+/** One headline number with its label, and a note that explains it. */
 function statTile(label, value, note) {
   const tile = document.createElement("div");
   tile.className = "stat-tile";
@@ -150,11 +159,33 @@ function statTile(label, value, note) {
   l.textContent = label;
   tile.appendChild(v);
   tile.appendChild(l);
-  if (note) tile.title = note;
+  if (note) {
+    const n = document.createElement("div");
+    n.className = "stat-note";
+    n.textContent = note;
+    tile.appendChild(n);
+  }
   return tile;
 }
 
+/** Let the keyboard reach every part of the page that scrolls sideways. */
+function reachScrollers() {
+  document.querySelectorAll(".table-scroll, .chart-figure, .code-view, .content > .card").forEach((node) => {
+    const scrolls = node.scrollWidth > node.clientWidth && getComputedStyle(node).overflowX === "auto";
+    if (scrolls) node.tabIndex = 0;
+    else if (node.tabIndex === 0) node.removeAttribute("tabindex");
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  let waiting = 0;
+  const soon = () => {
+    clearTimeout(waiting);
+    waiting = setTimeout(reachScrollers, 150);
+  };
+  new MutationObserver(soon).observe(document.getElementById("main"), { childList: true, subtree: true, attributeFilter: ["open", "hidden"] });
+  window.addEventListener("resize", soon);
+  soon();
   const toggle = document.querySelector(".nav-toggle");
   const rail = document.querySelector(".nav-rail");
   if (toggle && rail) {

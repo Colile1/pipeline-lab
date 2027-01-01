@@ -9,7 +9,7 @@
 
 :root {
  --blue: #1a73e8;
- --blue-dark: #1557b0;
+ --blue-dark: #1557b0;  /* all blue words: the lighter blue is too pale on a tint */
  --blue-wash: #e8f0fe;
  --bg: #f3f9ff;
  --surface: #ffffff;
@@ -207,7 +207,6 @@ body {
 .field-row input[type="text"]:focus,
 .field-row input[type="number"]:focus,
 .field-row select:focus {
-  outline: none;
   border-color: var(--blue);
 }
 
@@ -274,7 +273,7 @@ fieldset legend {
 
 .btn-secondary {
   background: var(--surface);
-  color: var(--blue);
+  color: var(--blue-dark);
   border-color: var(--border);
   text-decoration: none;
   display: inline-block;
@@ -288,7 +287,7 @@ fieldset legend {
 .btn-link {
   border: none;
   background: none;
-  color: var(--blue);
+  color: var(--blue-dark);
   cursor: pointer;
   font-size: 13px;
   padding: 0;
@@ -337,28 +336,42 @@ fieldset legend {
 }
 
 .data-table th {
-  cursor: pointer;
   color: var(--text-muted);
   font-weight: 500;
   user-select: none;
   border-bottom: 1px solid var(--border);
 }
 
-.data-table th:hover {
+/* The heading of a sortable column is a button, so the keyboard reaches it. */
+.sort-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-button:hover {
   color: var(--text);
+}
+
+.data-table.wrap td {
+  white-space: normal;
+  vertical-align: top;
 }
 
 /* Sort direction is spelled out, so no arrow glyph is needed. */
 .data-table th[data-sort="asc"]::after {
   content: " (asc)";
   font-weight: 400;
-  color: var(--blue);
+  color: var(--blue-dark);
 }
 
 .data-table th[data-sort="desc"]::after {
   content: " (desc)";
   font-weight: 400;
-  color: var(--blue);
+  color: var(--blue-dark);
 }
 
 .data-table tbody tr:hover {
@@ -512,7 +525,6 @@ fieldset legend {
 
 .field-group input:focus,
 .field-group select:focus {
-  outline: none;
   border-color: var(--blue);
 }
 
@@ -796,6 +808,17 @@ fieldset legend {
   line-height: 1.2;
 }
 
+.stat-strip > .explainer {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.stat-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
 .stat-label {
   font-size: 13px;
   color: var(--text-muted);
@@ -813,7 +836,7 @@ fieldset legend {
   cursor: pointer;
   padding: 10px 16px;
   font-size: 14px;
-  color: var(--blue);
+  color: var(--blue-dark);
   user-select: none;
   list-style-position: inside;
 }
@@ -1057,7 +1080,7 @@ fieldset legend {
 }
 
 a {
-  color: var(--blue);
+  color: var(--blue-dark);
 }
 
 :focus-visible {
@@ -1174,6 +1197,18 @@ progress {
   overflow-x: auto;
 }
 
+/* Foot of every public page: which version this is, and where to turn. */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 16px 24px;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
 /* Narrow screens: the nav becomes a Menu button above the page. */
 @media (max-width: 800px) {
   .shell {
@@ -1198,7 +1233,7 @@ progress {
     padding: 0 16px;
     background: var(--surface);
     border: 1px solid var(--border);
-    color: var(--blue);
+    color: var(--blue-dark);
     font: inherit;
   }
 
