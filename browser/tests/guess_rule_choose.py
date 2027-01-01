@@ -26,7 +26,7 @@ def load(folder):
     if "shape" not in frame:
         frame["shape"] = "two"
     # An error is better when it is smaller, so its sign is turned around.
-    sign = np.where(frame["shape"] == "numbers", -1, 1)
+    sign = np.where(frame["shape"].isin(["numbers", "skewed"]), -1, 1)
     gains = np.array(frame["scores"].tolist()) - np.array(frame["guesses"].tolist())
     gains *= sign[:, None]
     frame["gain"] = gains.mean(axis=1)

@@ -11,7 +11,7 @@ on:
       data:
         description: Which made-up data to use
         type: choice
-        options: [two, shapes]
+        options: [two, shapes, amounts]
         default: two
 
 permissions:

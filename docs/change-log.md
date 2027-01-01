@@ -13,6 +13,20 @@ The author asked for a site a company could rely on. The gap was not features. I
 was the questions a careful organisation asks first: who made this, is the data
 safe, does it work in our browser, and can the answer be believed?
 
+### The guess rule holds on all four other kinds of data
+- **Result:** 6 685 made-up datasets were tested, and 165 more were refused with a reason.
+  The live rule recommended a useless model at most 6.1 percent of the time, within the
+  10 percent limit. The worst cases were three classes and grouped rows.
+- **The price:** with rows in date order it found a real but moderate pattern in none of
+  the 100-row files, and in 10 to 14 percent of the 300-row ones. With grouped rows it
+  was 3 to 6, and 28 to 39 percent. Both kinds are hard on purpose, and the rule
+  stays strict there.
+- **Too strict for numbers:** it was almost never fooled (0.4 percent at most) and
+  found only 13 to 14 percent of real patterns in 100-row files. A looser rule, chosen on half of the
+  data, found 69 to 79 percent on the other half and was fooled 5 to 6 percent of the time.
+- **Before changing it:** the looser rule is now being confirmed on new data that includes
+  skewed answers, like prices. It goes live only if it stays within the limit.
+
 ### Accessibility checked on every release
 - **Why:** organisations, and many universities, may only use tools that everyone can use.
 - **How:** the release visit now runs axe-core, a checker for the WCAG 2.1 A and AA

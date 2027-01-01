@@ -5,7 +5,7 @@
 # preparation change, because more tries give noise more chances.
 # Run:  <engine python> browser/tests/guess_rule_models.py OUT.jsonl SEED0 SECONDS
 # It appends one line per dataset, so several runs can add to one table.
-# Add "all" for all four models, and "shapes" for the kinds of data in SHAPES.
+# Add "all" for all four models, and "shapes" or "amounts" for other kinds of data.
 import json
 import sys
 import time
@@ -19,7 +19,9 @@ from test_advisor import advisor, request_from
 DEFAULT = ("logreg", "svm", "random_forest")  # the boxes ticked when the page opens
 SETTINGS = [(rows, signal) for signal in (0, 0, 1) for rows in (100, 300)]  # noise twice as often
 
-SHAPES = ("numbers", "three", "groups", "order")
+SHAPES = {"two": ("two",), "shapes": ("numbers", "three", "groups", "order"),
+          "amounts": ("numbers", "skewed")}
+NEW_SEEDS = 50_000_000  # "amounts" confirms a rule chosen on "shapes", so it needs fresh data
 GROUP_SIZE = 10
 DRIFT = 0.9  # how much of one row carries over to the next, for rows in date order
 
@@ -34,7 +36,7 @@ def wander(noise):
 def dataset(seed, rows, signal, shape="two"):
     """Five columns; with signal 0 the answer is unrelated to them.
 
-    The last two shapes are the hard case on purpose: the columns and the answer
+    Groups and order are the hard case on purpose: the columns and the answer
     each have a pattern within a group or over time, but not a shared one.
     """
     rng = np.random.default_rng(seed)
@@ -49,6 +51,8 @@ def dataset(seed, rows, signal, shape="two"):
     answer = signal * X["a"] + noise
     if shape == "numbers":
         X["y"] = answer
+    elif shape == "skewed":  # like prices: most are small and a few are huge
+        X["y"] = np.exp(answer / 2)
     elif shape == "three":
         X["y"] = pd.qcut(answer, 3, labels=["low", "middle", "high"]).astype(str)
     else:
@@ -59,7 +63,7 @@ def dataset(seed, rows, signal, shape="two"):
 def run_one(seed, rows, signal, models, shape="two"):
     """Run the advisor once and keep the numbers any rule could need."""
     data, group = dataset(seed, rows, signal, shape)
-    task = "regression" if shape == "numbers" else "classification"
+    task = "regression" if shape in SHAPES["amounts"] else "classification"
     request = request_from(data, "y", task, models, ordered=shape == "order",
                            groups=group.tolist() if shape == "groups" else None)
     kept = {}
@@ -87,7 +91,9 @@ if __name__ == "__main__":
     warnings.simplefilter("ignore")
     path, seed, seconds = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
     models = advisor.MODELS if "all" in sys.argv[4:] else DEFAULT
-    shapes = SHAPES if "shapes" in sys.argv[4:] else ("two",)
+    kind = next((name for name in SHAPES if name in sys.argv[4:]), "two")
+    shapes = SHAPES[kind]
+    seed += NEW_SEEDS if kind == "amounts" else 0
     settings = [(*setting, shape) for shape in shapes for setting in SETTINGS]
     started = time.time()
     while time.time() - started < seconds:
