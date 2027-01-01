@@ -8,6 +8,11 @@ on:
       seconds:
         description: How long each process runs
         default: "600"
+      data:
+        description: Which made-up data to use
+        type: choice
+        options: [two, shapes]
+        default: two
 
 permissions:
   contents: read
@@ -40,11 +45,12 @@ jobs:
         env:
           SECONDS_EACH: ${{ inputs.seconds }}
           PART: ${{ matrix.part }}
+          DATA: ${{ inputs.data }}
         run: |
           models=$([ $((PART % 2)) -eq 1 ] && echo all || echo default)
           pids=()
           for p in 0 1 2 3; do
-            python browser/tests/guess_rule_models.py "part-$PART-$p.jsonl" $(((PART * 4 + p) * 100000)) "$SECONDS_EACH" "$models" &
+            python browser/tests/guess_rule_models.py "part-$PART-$p.jsonl" $(((PART * 4 + p) * 100000)) "$SECONDS_EACH" "$models" "$DATA" &
             pids+=($!)
           done
           for pid in "${pids[@]}"; do wait "$pid"; done

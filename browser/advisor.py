@@ -353,8 +353,6 @@ def _set_aside(X, y, task, ordered=False, groups=None):
         dev, hold = min(parts.split(X, labels, groups),
                         key=lambda part: abs(len(part[1]) - HOLDOUT_SHARE * len(X)))
     return X.index[dev], X.index[hold]
-    return (X.loc[dev].reset_index(drop=True), X.loc[hold].reset_index(drop=True),
-            y.loc[dev].reset_index(drop=True), y.loc[hold].reset_index(drop=True))
 
 
 def _check_rows(X, y, task) -> None:

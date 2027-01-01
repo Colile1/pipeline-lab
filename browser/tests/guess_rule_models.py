@@ -5,6 +5,7 @@
 # preparation change, because more tries give noise more chances.
 # Run:  <engine python> browser/tests/guess_rule_models.py OUT.jsonl SEED0 SECONDS
 # It appends one line per dataset, so several runs can add to one table.
+# Add "all" for all four models, and "shapes" for the kinds of data in SHAPES.
 import json
 import sys
 import time
@@ -18,17 +19,49 @@ from test_advisor import advisor, request_from
 DEFAULT = ("logreg", "svm", "random_forest")  # the boxes ticked when the page opens
 SETTINGS = [(rows, signal) for signal in (0, 0, 1) for rows in (100, 300)]  # noise twice as often
 
+SHAPES = ("numbers", "three", "groups", "order")
+GROUP_SIZE = 10
+DRIFT = 0.9  # how much of one row carries over to the next, for rows in date order
 
-def dataset(seed, rows, signal):
-    """Five columns, two classes; with signal 0 the answer is unrelated to them."""
+
+def wander(noise):
+    """Make each row resemble the one before it, as measurements over time do."""
+    for row in range(1, len(noise)):
+        noise[row] = DRIFT * noise[row - 1] + (1 - DRIFT ** 2) ** 0.5 * noise[row]
+    return noise
+
+
+def dataset(seed, rows, signal, shape="two"):
+    """Five columns; with signal 0 the answer is unrelated to them.
+
+    The last two shapes are the hard case on purpose: the columns and the answer
+    each have a pattern within a group or over time, but not a shared one.
+    """
     rng = np.random.default_rng(seed)
-    X = pd.DataFrame(rng.normal(size=(rows, 5)), columns=list("abcde"))
-    X["y"] = np.where(signal * X["a"] + rng.logistic(size=rows) > 0, "yes", "no")
-    return X
+    columns, noise = rng.normal(size=(rows, 5)), rng.logistic(size=rows)
+    group = np.arange(rows) // GROUP_SIZE
+    if shape == "groups":
+        columns = (columns + rng.normal(size=(group[-1] + 1, 5))[group]) / 2 ** 0.5
+        noise += 2 * rng.normal(size=group[-1] + 1)[group]
+    if shape == "order":
+        columns, noise = wander(columns), wander(noise)
+    X = pd.DataFrame(columns, columns=list("abcde"))
+    answer = signal * X["a"] + noise
+    if shape == "numbers":
+        X["y"] = answer
+    elif shape == "three":
+        X["y"] = pd.qcut(answer, 3, labels=["low", "middle", "high"]).astype(str)
+    else:
+        X["y"] = np.where(answer > 0, "yes", "no")
+    return X, group
 
 
-def run_one(seed, rows, signal, models):
+def run_one(seed, rows, signal, models, shape="two"):
     """Run the advisor once and keep the numbers any rule could need."""
+    data, group = dataset(seed, rows, signal, shape)
+    task = "regression" if shape == "numbers" else "classification"
+    request = request_from(data, "y", task, models, ordered=shape == "order",
+                           groups=group.tolist() if shape == "groups" else None)
     kept = {}
     rule = advisor._evidence
 
@@ -39,20 +72,27 @@ def run_one(seed, rows, signal, models):
 
     advisor._evidence = record
     try:
-        out = advisor.run(request_from(dataset(seed, rows, signal), "y", "classification", models))
+        out = advisor.run(request)
+    except advisor.AdvisorError as refused:  # the page would show this and no model
+        return {"seed": seed, "shape": shape, "rows": rows, "signal": signal,
+                "models": len(models), "refused": str(refused)}
     finally:
         advisor._evidence = rule
-    return {"seed": seed, "rows": rows, "signal": signal, "models": len(models),
-            "best": out["best_model"], "endorsed": out["beats_guess"], **kept}
+    return {"seed": seed, "shape": shape, "rows": rows, "signal": signal, "models": len(models),
+            "best": out["best_model"], "evidence": out["evidence"],
+            "endorsed": out["beats_guess"], **kept}
 
 
 if __name__ == "__main__":
     warnings.simplefilter("ignore")
     path, seed, seconds = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
     models = advisor.MODELS if "all" in sys.argv[4:] else DEFAULT
+    shapes = SHAPES if "shapes" in sys.argv[4:] else ("two",)
+    settings = [(*setting, shape) for shape in shapes for setting in SETTINGS]
     started = time.time()
     while time.time() - started < seconds:
-        line = run_one(seed, *SETTINGS[seed % len(SETTINGS)], models)
+        rows, signal, shape = settings[seed % len(settings)]
+        line = run_one(seed, rows, signal, models, shape)
         with open(path, "a", encoding="utf-8") as out:
             out.write(json.dumps(line) + "\n")
         seed += 1

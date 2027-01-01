@@ -7,6 +7,24 @@ requested it; "found" means it came up while testing something else.
 To see the exact code for an entry, use the commit id with `git show`. Entries
 without an id are in the commit that added them (`git log -S"entry title"`).
 
+## 1 January 2027: from prototype to product
+
+The author asked for a site a company could rely on. The gap was not features. It
+was the questions a careful organisation asks first: who made this, is the data
+safe, does it work in our browser, and can the answer be believed?
+
+### Measuring the guess rule on four more kinds of data
+- **Why:** the rule that says "could be luck" was only ever measured on answers with
+  two classes. The site also predicts numbers and three or more classes, and tests
+  in date order and by group, so nobody knew how often it was fooled there.
+- **How:** the measurement now makes those four kinds of data too. Grouped and dated
+  data is the hard case on purpose: the columns and the answer each have a pattern
+  within a group or over time, but not a shared one.
+- **Decided before seeing results:** the limit stays at 10 percent of useless models.
+- **Also:** two lines in `advisor.py` that could never run were removed.
+- **Checked by:** a short run of eight datasets. The full run is on GitHub, and its
+  result gets its own entry.
+
 ## 1 January 2027: rows that belong together
 
 Many small research files hold several rows for one person. Mixing them lets a
