@@ -69,10 +69,10 @@ def run_one(seed, rows, signal, models, shape="two"):
     kept = {}
     rule = advisor._evidence
 
-    def record(guesses, scores, holdout, higher):
+    def record(guesses, scores, holdout, higher, **kind):
         kept.update(guesses=guesses, scores=scores, holdout=holdout and
                     {k: holdout[k] for k in ("recommended", "guess")})
-        return rule(guesses, scores, holdout, higher)
+        return rule(guesses, scores, holdout, higher, **kind)
 
     advisor._evidence = record
     try:

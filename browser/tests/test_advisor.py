@@ -95,6 +95,11 @@ def test_evidence_needs_a_larger_gain_when_no_rows_were_set_aside():
     assert advisor._evidence(guesses, [0.45, 0.6, 0.4, 0.7, 0.5], good, True) == "none"
     lower = [1 - s for s in modest]  # an error, where less is better
     assert advisor._evidence(guesses, lower, {"recommended": 0.3, "guess": 0.5}, False) == "clear"
+    # Numbers ask for less, but still for nearly every round and for the unseen rows.
+    slight = [0.49, 0.44, 0.51, 0.45, 0.48]
+    for plain, answer in ((False, "weak"), (True, "clear")):
+        assert advisor._evidence(guesses, slight, {"recommended": 0.4, "guess": 0.5}, False, plain) == answer
+    assert advisor._evidence(guesses, slight, {"recommended": 0.6, "guess": 0.5}, False, True) == "none"
 
 
 def test_guesses_are_judged_on_the_folds_the_models_had(mixed):

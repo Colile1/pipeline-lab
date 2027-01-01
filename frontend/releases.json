@@ -6,7 +6,10 @@
       "New pages for privacy, contact, releases and licences, and a version number at the foot of every page.",
       "The public datasets used as examples are now credited.",
       "A link to report a problem. It carries the version, and never your data.",
-      "Easier to use with a keyboard or a screen reader, with darker blue text. Every release is now checked for accessibility faults."
+      "Easier to use with a keyboard or a screen reader, with darker blue text. Every release is now checked for accessibility faults.",
+      "When you predict a number, the site now recognises far more real patterns in small files. Measured on more than 6 000 made-up datasets, it was fooled by useless data less than 5 times in 100.",
+      "Tested in Firefox and in Safari's engine as well as Chromium, before every release and once a day.",
+      "If part of a page breaks, it says so and why."
     ]
   },
   {

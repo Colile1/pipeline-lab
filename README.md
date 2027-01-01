@@ -119,9 +119,13 @@ rows set aside. My first fix looked fine with one simple classifier, but the rea
 tool tries several models, and recommended a useless one 18 to 21 percent of the
 time. The rule in use was chosen on half of about 4 900 made-up datasets and
 checked on the other half, where it was fooled 2 to 7 percent of the time
-([the measurement](browser/tests/guess_rule_choose.py)). The price falls on small
-files: with 100 rows, more than half of real but moderate patterns are reported
-as "could be luck" or no better than guessing.
+([the measurement](browser/tests/guess_rule_choose.py)). It has since been measured
+on three classes, numbers, grouped rows and date order as well, and was fooled at
+most 6 percent of the time. The price falls on small files: with 100 rows, more than
+half of real but moderate patterns between classes are reported as "could be luck" or no better
+than guessing. For numbers the rule turned out stricter than it had to be, so it was
+loosened after a second check on new data, where it now finds about 70 percent
+of such patterns in place of 14.
 
 **A file, not an account.** Logging in would let people see their results on any
 device. It would also mean storing email addresses and column names for people who
@@ -142,6 +146,14 @@ cells, dates and sheet names takes one short file, tested on a workbook saved by
 Excel. It does not read old `.xls` files,
 and says so.
 
+**Trust that can be checked.** A company asks about privacy, browsers, accessibility
+and upkeep before it asks about features. Each has an answer here with something
+behind it: a [privacy page](https://colile1.github.io/pipeline-lab/privacy.html) that
+shows how to check its own claim, a release that waits for Chromium, Firefox and
+Safari's engine, an accessibility check on every page, a licence list read from the
+packages themselves, and a [runbook](docs/runbook.md). What is missing is stated too:
+nobody has certified it, and it has not been tried with a screen reader.
+
 ## What I would build next
 
 - Watch five people use it, then fix what stops them.
@@ -161,7 +173,8 @@ python tools/build_site.py --serve    # http://127.0.0.1:8010
 ```
 
 The full app, which can also launch new experiments, is described in
-[docs/local-app.md](docs/local-app.md).
+[docs/local-app.md](docs/local-app.md). To run the site inside an organisation, see
+[docs/self-hosting.md](docs/self-hosting.md).
 
 ## Tests
 
@@ -171,17 +184,23 @@ python -m pytest browser/tests/test_advisor.py    # the recommendation logic
 node --test browser/tests/*.test.mjs              # file reading, data check, report
 python -m pytest browser/tests/test_site.py       # the built site
 node browser/tests/site_smoke.mjs build/site      # every example, end to end
-node browser/tests/visit.mjs build/site           # a visit in a real browser
+node browser/tests/visit.mjs build/site firefox   # a visit in a real browser
 cd backend && python -m pytest                    # the app
 ```
 
-GitHub Actions runs these on every push, and publishes only if they all pass.
+GitHub Actions runs these on every push, and publishes only if they all pass. The
+live site is visited again once a day.
 App tests that open the two private repositories run on the author's machine.
 
 ## Why things changed
 
 [The change log](docs/change-log.md) gives the reason for every change since the
 degree submission, how it was made and how it was checked.
+
+## Security and problems
+
+Report faults through the [problem form](https://github.com/Colile1/pipeline-lab/issues/new?template=problem.yml).
+For anything that could expose a visitor's data, read [SECURITY.md](SECURITY.md) first.
 
 ## About
 

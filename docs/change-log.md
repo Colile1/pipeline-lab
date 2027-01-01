@@ -13,6 +13,28 @@ The author asked for a site a company could rely on. The gap was not features. I
 was the questions a careful organisation asks first: who made this, is the data
 safe, does it work in our browser, and can the answer be believed?
 
+### Real patterns in numbers are no longer called luck so often
+- **Why:** the site told people with small files that a useful model might be luck. With
+  100 rows it recognised 14 to 18 percent of real patterns in ordinary numbers.
+- **How:** for a number, the model must beat the average in four of five rounds, by more than one
+  standard error, and again on rows set aside. The extra margin stays for classes.
+  It is needed there because random guessing scores well on macro-F1, while nothing useless
+  easily beats the average.
+- **Confirmed on 6 341 new datasets**, half of them skewed like prices. Useless models were
+  recommended at most 4.3 percent of the time, against a limit of 10. Real patterns
+  in 100 rows were found 69 to 73 percent of the time, and in skewed data 35 to 41 percent, up from 3.
+- **Not changed:** numbers in date order or in groups keep the strict rule, because that
+  combination was not measured.
+
+### A runbook, and notes for running it on a private network
+- **Why:** the steps for undoing a release were in the author's head, and an organisation
+  that blocks public sites had no instructions.
+- **How:** `docs/runbook.md` covers releases, version numbers, undoing one, and what each alarm
+  means. `docs/self-hosting.md` says what a web server needs and how to check a copy.
+- **Changed from the plan:** no ready-made package is offered. Without a licence nobody else
+  may run a copy, so that decision comes first. The release visit already shows that the
+  site works from another address and contacts no other.
+
 ### Firefox and Safari's engine, and a daily visit
 - **Why:** a company does not choose its browser to suit this site, and until now only Chromium
   was tested. Nothing watched the site between releases either.

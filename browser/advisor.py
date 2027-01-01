@@ -53,7 +53,9 @@ MAX_POINTS_SHOWN = 300
 SCRAMBLES = 10
 RANDOM_GUESSES = 20
 # How many standard errors better than guessing a model must be, with and
-# without rows set aside. Chosen in browser/tests/guess_rule_choose.py.
+# without rows set aside. Chosen in browser/tests/guess_rule_choose.py. Numbers
+# need no more than compare_folds() asks: a model that learned nothing seldom
+# beats the average, while random guessing scores well on macro-F1.
 CLEAR_GAIN, CLEAR_GAIN_ALONE = 2.5, 4
 
 # Mean imputation is the reference, not the study's row deletion: deleting
@@ -225,7 +227,9 @@ def run(request: dict, on_progress=None) -> dict:
     counts = selected_feature_counts(final)
     guess_kind, guesses = _guess_folds(X_dev, y_dev, task, metric, higher, splits)
     holdout = _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final, guess_kind)
-    evidence = _evidence(guesses, best["final"]["scores"], holdout, higher)
+    # Numbers in date order or in groups were not measured, so they keep the strict rule.
+    evidence = _evidence(guesses, best["final"]["scores"], holdout, higher,
+                         plain_numbers=task == "regression" and splits is None)
     importance = column_importance(final, X_hold, y_hold, task, metric, higher)
     step(f"{best['model']}: which columns matter")
     return {
@@ -540,7 +544,7 @@ def _guess_folds(X, y, task, metric, higher, splits) -> tuple[str, list[float]]:
     return kind, scores[kind]
 
 
-def _evidence(guesses, scores, holdout, higher) -> str:
+def _evidence(guesses, scores, holdout, higher, plain_numbers=False) -> str:
     """How sure it is that the model beats guessing: "clear", "weak" or "none".
 
     It must win in the rounds and again on the rows set aside. Several
@@ -555,6 +559,8 @@ def _evidence(guesses, scores, holdout, higher) -> str:
         better = holdout["recommended"] - holdout["guess"]
         if not (better > 0 if higher else better < 0):
             return "none"
+    if plain_numbers:
+        return "clear" if rounds["kept"] else "none"
     if not rounds["kept"] or (holdout is None and gain <= 2 * error):
         return "none"
     return "clear" if gain > (CLEAR_GAIN_ALONE if holdout is None else CLEAR_GAIN) * error else "weak"
