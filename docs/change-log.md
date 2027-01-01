@@ -19,7 +19,9 @@ safe, does it work in our browser, and can the answer be believed?
   looked for script tags in small letters only.
 - **How:** the app now uses its own copy of the name, so nothing from a request
   reaches the query. The test ignores capitals.
-- **Checked by:** 49 app tests and the 10 report tests.
+- **Checked by:** 49 app tests and the 10 report tests. The next scan cleared the second
+  report and still lists the first. That one is a false alarm: only names from the
+  fixed list can reach the query, and the public site has no database to query.
 
 ### Real patterns in numbers are no longer called luck so often
 - **Why:** the site told people with small files that a useful model might be luck. With
