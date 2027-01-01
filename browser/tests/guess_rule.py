@@ -1,7 +1,9 @@
 # guess_rule.py: how often each rule calls a useless model useful.
 #
-# Not a test: it takes a minute and prints a table. It is the evidence for
-# _beats_guess() in browser/advisor.py. Run: python browser/tests/guess_rule.py
+# Not a test: it takes a minute and prints a table. It is a first, quick look
+# with one simple classifier. The advisor tries several models, which is fooled
+# more often: guess_rule_models.py measures that, and set the rule now in use.
+# Run: python browser/tests/guess_rule.py
 # Data is made up, with five columns and two classes; "signal" 0 means there is
 # nothing to learn. A small linear classifier stands in for the real models.
 import time

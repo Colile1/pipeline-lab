@@ -10,8 +10,8 @@ function guessName(result) {
 }
 
 /** Why a good score on the rows set aside was not believed, or "". */
-function luckyNote({ beats_guess: useful, higher_is_better: higher, holdout }) {
-  if (useful || !holdout || (higher ? holdout.recommended <= holdout.guess : holdout.recommended >= holdout.guess)) return "";
+function luckyNote({ evidence, higher_is_better: higher, holdout }) {
+  if (evidence !== "none" || !holdout || (higher ? holdout.recommended <= holdout.guess : holdout.recommended >= holdout.guess)) return "";
   return "The best model did beat guessing on these rows, but not reliably in the rounds of testing before them, so this "
     + "looks like luck.";
 }

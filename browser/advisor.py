@@ -52,6 +52,9 @@ MAX_CLASSES_SHOWN = 12
 MAX_POINTS_SHOWN = 300
 SCRAMBLES = 10
 RANDOM_GUESSES = 20
+# How many standard errors better than guessing a model must be, with and
+# without rows set aside. Chosen in browser/tests/guess_rule_choose.py.
+CLEAR_GAIN, CLEAR_GAIN_ALONE = 2.5, 4
 
 # Mean imputation is the reference, not the study's row deletion: deleting
 # rows scores a method on a different, easier set of rows, which is the
@@ -222,6 +225,7 @@ def run(request: dict, on_progress=None) -> dict:
     counts = selected_feature_counts(final)
     guess_kind, guesses = _guess_folds(X_dev, y_dev, task, metric, higher, splits)
     holdout = _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final, guess_kind)
+    evidence = _evidence(guesses, best["final"]["scores"], holdout, higher)
     importance = column_importance(final, X_hold, y_hold, task, metric, higher)
     step(f"{best['model']}: which columns matter")
     return {
@@ -240,7 +244,8 @@ def run(request: dict, on_progress=None) -> dict:
         "changes": changes,
         "guess": float(np.mean(guesses)),
         "guess_kind": guess_kind,
-        "beats_guess": _beats_guess(guesses, best["final"]["scores"], holdout, higher),
+        "evidence": evidence,
+        "beats_guess": evidence == "clear",
         "models": results,
         "best_model": best["model"],
         "holdout": holdout,
@@ -537,18 +542,24 @@ def _guess_folds(X, y, task, metric, higher, splits) -> tuple[str, list[float]]:
     return kind, scores[kind]
 
 
-def _beats_guess(guesses, scores, holdout, higher) -> bool:
-    """Whether the model is worth using at all.
+def _evidence(guesses, scores, holdout, higher) -> str:
+    """How sure it is that the model beats guessing: "clear", "weak" or "none".
 
-    It must win in the rounds by the rule every change is held to, and again
-    on the rows set aside. Without such rows the gain must be twice its
-    error. browser/tests/guess_rule.py measures how often this is fooled.
+    It must win in the rounds and again on the rows set aside. Several
+    models and changes were tried, and each is a chance to be lucky, so
+    "clear" asks for a large gain, and a larger one without rows set aside.
+    "weak" passed a looser rule that data with nothing to learn also passes
+    about one time in five. browser/tests/guess_rule_models.py measures this.
     """
     rounds = compare_folds(guesses, scores, higher)
-    if holdout is None:
-        return rounds["kept"] and rounds["gain"] > 2 * rounds["standard_error"]
-    better = holdout["recommended"] - holdout["guess"]
-    return rounds["kept"] and bool(better > 0 if higher else better < 0)
+    gain, error = rounds["gain"], rounds["standard_error"]
+    if holdout is not None:
+        better = holdout["recommended"] - holdout["guess"]
+        if not (better > 0 if higher else better < 0):
+            return "none"
+    if not rounds["kept"] or (holdout is None and gain <= 2 * error):
+        return "none"
+    return "clear" if gain > (CLEAR_GAIN_ALONE if holdout is None else CLEAR_GAIN) * error else "weak"
 
 
 def _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final, guess_kind) -> dict | None:

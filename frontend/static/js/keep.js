@@ -20,7 +20,7 @@ function keptEntry(result, context) {
     columns: context.columns, leftOut: context.leftOut, orderedBy: context.orderedBy || null,
     groupedBy: context.groupedBy || null,
     model: context.model, steps: context.steps, metric: result.metric, higher: result.higher_is_better,
-    score: holdout ? holdout.recommended : best.final.mean, guess: holdout ? holdout.guess : result.guess, useful: result.beats_guess,
+    score: holdout ? holdout.recommended : best.final.mean, guess: holdout ? holdout.guess : result.guess, evidence: result.evidence,
     unseen: holdout ? holdout.rows : 0,
   };
 }
@@ -59,12 +59,14 @@ function keptGroups(entries) {
   return [...groups.values()];
 }
 
+const NOTES = { weak: " (could be luck)", none: " (not better than guessing)" };
+
 function keptRow(entry) {
   const digits = entry.metric === "rmse" ? 4 : 3;
   return {
     Remove: "", // first, so that a wide table cannot push it out of sight
     Kept: new Date(entry.kept).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
-    "Best model": [entry.model, ...entry.steps].join(", ") + (entry.useful === false ? " (not better than guessing)" : ""),
+    "Best model": [entry.model, ...entry.steps].join(", ") + (NOTES[entry.evidence] || ""),
     "Left out": entry.leftOut.join(", ") || "none",
     Rows: entry.unseen ? `${entry.rows}, ${entry.unseen} unseen` : entry.rows, Order: entry.orderedBy ? `by ${entry.orderedBy}` : entry.groupedBy ? `${entry.groupedBy} together` : "mixed",
     [entry.metric === "rmse" ? "RMSE" : "Macro-F1"]: fmt(entry.score, digits),

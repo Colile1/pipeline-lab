@@ -85,6 +85,18 @@ def test_a_model_of_noise_does_not_beat_guessing_and_a_real_one_does(task):
     assert advisor.run(request_from(frame, "y", task))["beats_guess"]
 
 
+def test_evidence_needs_a_larger_gain_when_no_rows_were_set_aside():
+    guesses = [0.5] * 5
+    clear, modest = [0.8, 0.82, 0.79, 0.81, 0.8], [0.51, 0.62, 0.55, 0.64, 0.56]  # 3.5 errors
+    good, bad = {"recommended": 0.7, "guess": 0.5}, {"recommended": 0.4, "guess": 0.5}
+    assert [advisor._evidence(guesses, s, h, True) for s in (clear, modest) for h in (good, None)] == [
+        "clear", "clear", "clear", "weak"]
+    assert advisor._evidence(guesses, clear, bad, True) == "none"
+    assert advisor._evidence(guesses, [0.45, 0.6, 0.4, 0.7, 0.5], good, True) == "none"
+    lower = [1 - s for s in modest]  # an error, where less is better
+    assert advisor._evidence(guesses, lower, {"recommended": 0.3, "guess": 0.5}, False) == "clear"
+
+
 def test_guesses_are_judged_on_the_folds_the_models_had(mixed):
     X, y = mixed.drop(columns="answer"), mixed["answer"]
     seen = []

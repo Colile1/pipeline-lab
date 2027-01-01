@@ -14,10 +14,10 @@ test("the sentence names the answer that is missed most, with counts that add up
 });
 
 test("a good score that was not believed is explained, and only then", () => {
-  const note = (useful, recommended, higher = true) => js.luckyNote({ beats_guess: useful, higher_is_better: higher, holdout: { recommended, guess: 0.5 } });
-  assert.match(note(false, 0.7), /looks like luck/);
-  assert.match(note(false, 0.3, false), /looks like luck/);
-  assert.deepEqual([note(true, 0.7), note(false, 0.4), js.luckyNote({ beats_guess: false, holdout: null })], ["", "", ""]);
+  const note = (evidence, recommended, higher = true) => js.luckyNote({ evidence, higher_is_better: higher, holdout: { recommended, guess: 0.5 } });
+  assert.match(note("none", 0.7), /looks like luck/);
+  assert.match(note("none", 0.3, false), /looks like luck/);
+  assert.deepEqual([note("clear", 0.7), note("weak", 0.7), note("none", 0.4), js.luckyNote({ evidence: "none", holdout: null })], ["", "", "", ""]);
 });
 
 test("the table reads across, and pooled answers keep their own count", () => {

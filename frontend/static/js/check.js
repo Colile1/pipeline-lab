@@ -555,11 +555,15 @@ function verdictText(result, targetName) {
   const measured = result.holdout || {
     recommended: best.final.mean, plain: best.plain.mean, guess: result.guess,
   };
-  if (!result.beats_guess) {
+  if (result.evidence === "none") {
     return { kind: "unclear", text: `Nothing tested predicts "${targetName}" reliably better than ${guessName(result)}. `
       + "These columns may not hold what is needed, and preparation cannot fix that." };
   }
   const kept = best.final.kept.map((k) => optionName(k.component, k.level));
+  if (result.evidence === "weak") {
+    return { useful, unsure: true, kind: "unclear", text: `${name} with ${kept.join(" and ") || "plain preparation"} did best, and beat `
+      + `${guessName(result)}, but not by enough to rule out luck. More rows would settle it.` };
+  }
   if (!kept.length) {
     return { useful, kind: "null", text: `Use ${name} with plain preparation. No change tested was reliably better for it`
       + (best.plain.notes.length ? "." : ", so the extra steps are not worth adding.") };
@@ -596,7 +600,7 @@ function showResult(result, choice) {
   if (result.holdout) {
     const tiles = document.createElement("div");
     tiles.className = "stat-strip";
-    [[verdict.useful ? "Recommended" : "Best model tested", "recommended"], ["Same model, plain preparation", "plain"],
+    [[verdict.useful && !verdict.unsure ? "Recommended" : "Best model tested", "recommended"], ["Same model, plain preparation", "plain"],
       [guessName(result)[0].toUpperCase() + guessName(result).slice(1), "guess"]].forEach(([label, key]) =>
       tiles.appendChild(statTile(label, fmt(result.holdout[key], digits))));
     answer.appendChild(tiles);

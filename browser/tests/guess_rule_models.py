@@ -30,18 +30,18 @@ def dataset(seed, rows, signal):
 def run_one(seed, rows, signal, models):
     """Run the advisor once and keep the numbers any rule could need."""
     kept = {}
-    rule = advisor._beats_guess
+    rule = advisor._evidence
 
     def record(guesses, scores, holdout, higher):
         kept.update(guesses=guesses, scores=scores, holdout=holdout and
                     {k: holdout[k] for k in ("recommended", "guess")})
         return rule(guesses, scores, holdout, higher)
 
-    advisor._beats_guess = record
+    advisor._evidence = record
     try:
         out = advisor.run(request_from(dataset(seed, rows, signal), "y", "classification", models))
     finally:
-        advisor._beats_guess = rule
+        advisor._evidence = rule
     return {"seed": seed, "rows": rows, "signal": signal, "models": len(models),
             "best": out["best_model"], "endorsed": out["beats_guess"], **kept}
 

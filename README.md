@@ -114,10 +114,14 @@ meet the same people again.
 **A floor worth beating.** The first public version compared each model with
 always giving the same answer. On the score used here, random guessing does much
 better than that, so models that had learned nothing were recommended. Now a
-model must beat the better way of guessing twice: in the rounds, and on rows set
-aside. On made-up data with nothing to learn, the old rule was fooled at least 86
-percent of the time and the new one 6 to 9 percent
-([the measurement](browser/tests/guess_rule.py)).
+model must beat the better way of guessing clearly in the rounds, and again on
+rows set aside. My first fix looked fine with one simple classifier, but the real
+tool tries several models, and recommended a useless one 18 to 21 percent of the
+time. The rule in use was chosen on half of about 4 900 made-up datasets and
+checked on the other half, where it was fooled 2 to 7 percent of the time
+([the measurement](browser/tests/guess_rule_choose.py)). The price falls on small
+files: with 100 rows, more than half of real but moderate patterns are reported
+as "could be luck" or no better than guessing.
 
 **Mean filling as the baseline, not deleting rows.** Deleting incomplete rows
 looked strong in an early analysis. It was being scored on a smaller, easier

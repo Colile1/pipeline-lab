@@ -12,6 +12,24 @@ without an id are in the commit that added them (`git log -S"entry title"`).
 Many small research files hold several rows for one person. Mixing them lets a
 model recognise the person instead of learning anything true of the next one.
 
+### A stricter rule, and "could be luck"
+- **Correction:** the entry "A useless model is no longer recommended" says the
+  fix was fooled 6 to 9 percent of the time. That was true of one simple
+  classifier. With the models the site runs, it was 18 to 21 percent.
+- **How:** the target was written down before the results were seen: recommend at
+  most 10 percent of useless models, and of the rules that manage this take the
+  one that finds the most real signal. It was chosen on half of 4 931 made-up
+  datasets and checked on the other half. The gain must now be 2.5 times its
+  error, or 4 times when no rows were set aside.
+- **Result on the other half:** 6 to 7 percent of useless models recommended at
+  300 rows, and 2 to 5 percent at 100. A clear signal is still found 97 percent
+  of the time at 300 rows, but only 44 to 49 percent at 100.
+- **So there is a third answer:** a model that passes only the earlier rule is
+  shown as "not by enough to rule out luck". At 100 rows that covers another 39
+  percent of clear signals. Useless models get it 11 to 17 percent of the time.
+- **Not measured:** answers that are numbers, more than two classes, date order
+  and grouped rows.
+
 ### Measuring the guess rule with the real models
 - **Why:** the 6 to 9 percent in the entry below came from one simple classifier.
   The site tries three or four models and several changes for each, and every
