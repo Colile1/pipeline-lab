@@ -12,6 +12,24 @@ without an id are in the commit that added them (`git log -S"entry title"`).
 Many small research files hold several rows for one person. Mixing them lets a
 model recognise the person instead of learning anything true of the next one.
 
+### Kept results can move to another device, without accounts
+- **Why:** the author asked whether people should log in, so that the site knows
+  them on any device. Accounts would remember only a short list of scores, and
+  would mean storing email addresses and column names for people who chose this
+  site because nothing leaves their computer. A file gives the useful part.
+- **How:** "Save to a file" writes the kept results, and "Open results you saved on
+  another device" adds them in another browser, by date and without doubles.
+  The box is there even when nothing has been kept, as on a new device.
+- **Safety:** a file can come from anyone. Each result is checked, and only known
+  parts are used. Text is shown and never run, also in the CSV download. A
+  wrong, damaged or very large file is refused with a reason, and nothing
+  already kept is lost.
+- **Changed after looking at it:** a long label pushed the scores off the edge of
+  the table, so they now come before the description of the model.
+- **Checked by:** the release visit saves, removes, opens twice and removes again.
+  A file holding a web page command was opened in a real browser, and it was
+  shown as text.
+
 ### A stricter rule, and "could be luck"
 - **Correction:** the entry "A useless model is no longer recommended" says the
   fix was fooled 6 to 9 percent of the time. That was true of one simple

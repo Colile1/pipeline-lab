@@ -1,8 +1,9 @@
 // keep.js - keep finished tests in this browser and compare them.
 //
 // Nothing is kept unless the visitor presses the button. What is kept is
-// file and column names and scores, never rows, and it stays in this browser. The
-// first half has no page access, so browser/tests can run it directly.
+// file and column names and scores, never rows, and it stays in this browser
+// unless the visitor saves it to a file (carry.js). The first half has no page
+// access, so browser/tests can run it directly.
 
 const KEPT_KEY = "pipeline-lab-kept-1";
 const MOST_KEPT = 50;
@@ -25,14 +26,24 @@ function keptEntry(result, context) {
   };
 }
 
-const isEntry = (e) => Boolean(e) && ["kept", "file", "target", "model", "metric"].every((k) => typeof e[k] === "string")
-  && ["score", "guess", "rows", "unseen"].every((k) => Number.isFinite(e[k])) && [e.steps, e.columns, e.leftOut].every(Array.isArray);
+/** One kept result with only the parts that are known and sound, or null. */
+function cleanEntry(e) {
+  const text = (v) => typeof v === "string";
+  const texts = (v) => Array.isArray(v) && v.every(text);
+  const optional = (v) => v === undefined || v === null || text(v);
+  if (!e || ![e.kept, e.file, e.target, e.model].every(text) || Number.isNaN(Date.parse(e.kept)) || !["f1", "rmse"].includes(e.metric)
+    || ![e.score, e.guess, e.rows, e.unseen].every(Number.isFinite) || ![e.steps, e.columns, e.leftOut].every(texts)
+    || ![e.orderedBy, e.groupedBy].every(optional)) return null;
+  const { kept, file, target, rows, columns, leftOut, model, steps, metric, score, guess, unseen } = e;
+  return { kept, file, target, rows, columns, leftOut, orderedBy: e.orderedBy || null, groupedBy: e.groupedBy || null, model, steps, metric,
+    higher: metric !== "rmse", score, guess, ...(["clear", "weak", "none"].includes(e.evidence) && { evidence: e.evidence }), unseen };
+}
 
 /** Kept results, oldest first. Anything unreadable counts as nothing kept. */
 function readKept(storage) {
   try {
     const list = JSON.parse(storage.getItem(KEPT_KEY));
-    return Array.isArray(list) ? list.filter(isEntry) : [];
+    return Array.isArray(list) ? list.map(cleanEntry).filter(Boolean) : [];
   } catch {
     return [];
   }
@@ -64,13 +75,13 @@ const NOTES = { weak: " (could be luck)", none: " (not better than guessing)" };
 function keptRow(entry) {
   const digits = entry.metric === "rmse" ? 4 : 3;
   return {
-    Remove: "", // first, so that a wide table cannot push it out of sight
+    Remove: "", // the button and the scores come first, so a wide table cannot hide them
     Kept: new Date(entry.kept).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+    [entry.metric === "rmse" ? "RMSE" : "Macro-F1"]: fmt(entry.score, digits),
+    Guessing: fmt(entry.guess, digits),
     "Best model": [entry.model, ...entry.steps].join(", ") + (NOTES[entry.evidence] || ""),
     "Left out": entry.leftOut.join(", ") || "none",
     Rows: entry.unseen ? `${entry.rows}, ${entry.unseen} unseen` : entry.rows, Order: entry.orderedBy ? `by ${entry.orderedBy}` : entry.groupedBy ? `${entry.groupedBy} together` : "mixed",
-    [entry.metric === "rmse" ? "RMSE" : "Macro-F1"]: fmt(entry.score, digits),
-    Guessing: fmt(entry.guess, digits),
   };
 }
 
@@ -85,15 +96,17 @@ function browserStorage() {
   }
 }
 
-/** Draw the kept results, or hide the card when there are none. */
+/** Draw the kept results, or say how to get some. */
 function drawKept() {
   const holder = document.getElementById("kept");
   const entries = readKept(browserStorage());
   clearChildren(holder);
-  document.getElementById("kept-card").hidden = !entries.length;
+  document.getElementById("kept-empty").hidden = entries.length > 0;
+  document.getElementById("kept-notes").hidden = !entries.length;
   const change = (next) => {
     writeKept(browserStorage(), next);
     drawKept();
+    clearChildren(document.getElementById("kept-banner"));
     document.getElementById("kept-title").focus(); // the button is gone, so give the keyboard a place to be
   };
   keptGroups(entries).forEach((group) => {
@@ -113,8 +126,10 @@ function drawKept() {
   if (!entries.length) return;
   const row = document.createElement("p");
   row.className = "button-row";
-  row.appendChild(button("Download as CSV", () => downloadCsv(entries.map((e) =>
-    ({ ...e, columns: e.columns.join("; "), leftOut: e.leftOut.join("; "), steps: e.steps.join("; ") })), "kept-results.csv")));
+  row.appendChild(button("Save to a file", () =>
+    save(keptFile(entries, new Date()), "pipeline-lab-kept-results.json", "application/json")));
+  row.appendChild(button("Download as CSV", () => downloadCsv(entries.map((e) => Object.fromEntries(Object.entries(e).map(([k, v]) =>
+    [k, plainCell(Array.isArray(v) ? v.join("; ") : v)]))), "kept-results.csv")));
   row.appendChild(button("Remove all", () => change([])));
   holder.appendChild(row);
 }
@@ -131,7 +146,8 @@ function keepButton(entry) {
       writeKept(browserStorage(), [...readKept(browserStorage()), entry()]);
       keep.disabled = true;
       drawKept();
-      showBanner(said, "Kept in this browser. It is listed under \"Results you kept\" at the end of this page.", "info");
+      showBanner(said, "Kept in this browser. It is listed under \"Results you kept\" at the end of this page, "
+        + "where you can also save it to a file for another device.", "info");
     } catch (err) {
       showBanner(said, err.message);
     }

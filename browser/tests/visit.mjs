@@ -106,9 +106,20 @@ export async function visit(page, base, say = console.log) {
   await page.setViewportSize({ width: 1280, height: 900 });
   const hidden = await kept.locator(".table-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
   assert.ok(hidden <= 0, `the kept table hides its last ${hidden} px on a desktop`);
+  const carried = await download(kept, "Save to a file");
   await kept.getByRole("button", { name: "Remove all" }).click();
-  assert.equal(await kept.isVisible(), false);
-  say("a result can be kept, survives a reload and can be removed");
+  assert.match(await kept.innerText(), /Nothing is kept in this browser yet/);
+  const open = (name, text) => page.locator("#kept-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(text) });
+  await open("other.json", "{}");
+  await kept.getByText("This is not a file of kept results").waitFor();
+  await open("kept.json", carried);
+  await kept.getByText("1 result added.").waitFor();
+  await open("kept.json", carried);
+  await kept.getByText("1 result was already here.").waitFor();
+  assert.equal(await kept.locator("tbody tr").count(), 1);
+  await kept.getByRole("button", { name: "Remove all" }).click();
+  assert.equal(await kept.locator("tbody tr").count(), 0);
+  say("a result can be kept, survives a reload, moves as a file and can be removed");
 
   calm("check.html");
 }

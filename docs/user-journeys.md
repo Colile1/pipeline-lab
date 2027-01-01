@@ -32,6 +32,7 @@ it, and find something worth asking about.
 | Reads the answer | One sentence, then the scores | A lucky result looks like a discovery | The winner is scored on rows set aside at the start |
 | Is asked "which columns matter?" | A bar for each column, and a table of the mistakes | She reads it as cause and effect, or trusts a lucky bar | The page says it shows neither cause nor certainty, and greys the unclear ones |
 | Tries another version of her data | Both results in one table | The best of many tries looks better than it is | A note says so beside the table |
+| Moves from the lab computer to her own | Her kept results, after opening a file she saved | She expects to log in | The page says there are no accounts, and how to carry the file |
 | Has to write it up | A report, and a draft of her methods section | She submits text she does not understand | She is told to check it, use her own words and follow her institution's rules |
 | Has new cases | Predictions beside her own rows | She trusts every one of them | The test score is shown, and rows unlike the first file are counted |
 

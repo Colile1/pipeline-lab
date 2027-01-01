@@ -123,6 +123,11 @@ checked on the other half, where it was fooled 2 to 7 percent of the time
 files: with 100 rows, more than half of real but moderate patterns are reported
 as "could be luck" or no better than guessing.
 
+**A file, not an account.** Logging in would let people see their results on any
+device. It would also mean storing email addresses and column names for people who
+chose this site because nothing leaves their computer. Kept results can be saved
+to a file and opened elsewhere instead.
+
 **Mean filling as the baseline, not deleting rows.** Deleting incomplete rows
 looked strong in an early analysis. It was being scored on a smaller, easier
 set of rows. The finding was withdrawn, and the tool avoids the same trap.

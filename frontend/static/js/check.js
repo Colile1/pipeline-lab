@@ -791,6 +791,10 @@ document.addEventListener("DOMContentLoaded", () => {
   byId("start").addEventListener("click", startTest);
   byId("stop").addEventListener("click", stopTest);
   drawKept();
+  byId("kept-file").addEventListener("change", (event) => {
+    useKeptFile(event.target.files[0]);
+    event.target.value = ""; // so the same file can be chosen again
+  });
   const wanted = new URLSearchParams(window.location.search).get("example");
   const example = [...document.querySelectorAll(".example")].find((node) => node.dataset.example === wanted);
   if (example) example.click();

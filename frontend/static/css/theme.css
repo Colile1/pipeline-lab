@@ -1098,6 +1098,10 @@ a.btn-secondary {
   background: var(--blue);
 }
 
+#kept-card .field-row {
+  margin-top: 24px;
+}
+
 #kept .check-title {
   margin-top: 24px;
 }

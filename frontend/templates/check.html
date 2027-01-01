@@ -112,8 +112,13 @@
 
 <section id="results" class="result-stack" aria-label="Results" tabindex="-1" hidden></section>
 
-<section class="card" id="kept-card" aria-labelledby="kept-title" hidden>
+<section class="card" id="kept-card" aria-labelledby="kept-title">
   <h2 class="card-title" id="kept-title" tabindex="-1">Results you kept</h2>
+  <p class="card-body" id="kept-empty">
+    Nothing is kept in this browser yet. After a test, press "Keep this
+    result" to compare it with others here.
+  </p>
+  <div id="kept-notes" hidden>
   <p class="card-body">
     Kept in this browser on this computer: file names, column names and
     scores, but no rows. Anyone who uses this browser can see them.
@@ -125,7 +130,17 @@
     versions and pick the best one, its score is flattered, so check the
     choice on new data if you can.
   </p>
+  </div>
   <div id="kept"></div>
+  <div class="field-row">
+    <label for="kept-file">Open results you saved on another device</label>
+    <input type="file" id="kept-file" accept=".json,application/json">
+  </div>
+  <p class="caption">
+    There are no accounts here. To move your results, save them to a file and
+    open it on the other device. Anyone who has the file can read it.
+  </p>
+  <div id="kept-banner" role="status"></div>
 </section>
 {% endblock %}
 
@@ -141,5 +156,6 @@
 <script src="{{ url_for('static', path='js/report.js') }}"></script>
 <script src="{{ url_for('static', path='js/predict.js') }}"></script>
 <script src="{{ url_for('static', path='js/keep.js') }}"></script>
+<script src="{{ url_for('static', path='js/carry.js') }}"></script>
 <script src="{{ url_for('static', path='js/check.js') }}"></script>
 {% endblock %}
