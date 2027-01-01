@@ -26,8 +26,8 @@ function namesAGroup(heading) {
 function groupColumns(columns, targetName) {
   return columns.filter((c) => c.name !== targetName).map((column) => {
     const known = column.values.filter((v) => v !== null);
-    const groups = new Set(known).size;
     const whole = column.kind === "category" || known.every(Number.isInteger);
+    const groups = whole ? new Set(known).size : 0; // counting is slow, and measurements cannot group
     const shared = known.length - groups;
     const manyTexts = column.kind === "category" && groups > MAX_CATEGORIES && known.length >= 2 * groups;
     return { name: column.name, groups, rows: known.length, usable: whole && groups >= LEAST_GROUPS && shared > 0,

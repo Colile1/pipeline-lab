@@ -12,6 +12,25 @@ without an id are in the commit that added them (`git log -S"entry title"`).
 Many small research files hold several rows for one person. Mixing them lets a
 model recognise the person instead of learning anything true of the next one.
 
+### A useless model is no longer recommended
+- **Why:** found while testing groups. The site compared every model with always
+  giving the same answer. Macro-F1 scores that near 0.33 for two even classes,
+  and random guessing near 0.5, so a model that had learned nothing nearly always
+  passed. This was live from the launch, on every classification test.
+- **How:** a model must now beat the better of the two ways of guessing, in the
+  rounds and again on the rows set aside. With no rows set aside, its gain must
+  be twice its error. The page and report name the guess that was used.
+- **How often it is fooled:** measured on made-up data with nothing to learn, 800
+  or more datasets a size. The old rule endorsed 86 to 100 percent of them, and
+  the new one 6 to 9 percent. The price is that a clear signal in 100 rows is
+  called useful 71 percent of the time, down from 99. At 300 rows it is 99
+  percent. `browser/tests/guess_rule.py` repeats the measurement, with a simple
+  classifier standing in for the real models.
+- **Rejected:** loosening my first test when it failed. That failure is what
+  showed that winning the rounds alone let one useless model in six through.
+- **Also:** the "Remove" buttons in the kept results moved to the front, because
+  a longer text had pushed them out of sight again.
+
 ### The page offers to keep rows together
 - **Why:** most people will not know this problem exists, so the site has to
   raise it.

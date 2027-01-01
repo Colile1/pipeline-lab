@@ -102,7 +102,8 @@ function resultsText(result, context) {
     + `${steps.length ? inWords(steps) : "the reference preparation"} (${unit} ${fmt(best.final.mean, digits)}, `
     + `standard deviation ${fmt(best.final.sd, digits)} over ${words(result.folds)} folds).`];
   if (!steps.length && best.tests.length) out.push("No change of preparation met the rule for being kept for this model.");
-  const guess = result.task === "regression" ? "always predicting the mean" : "always predicting the most common class";
+  const guess = result.task === "regression" ? "always predicting the mean"
+    : result.guess_kind === "random" ? "guessing at random in the proportions of the classes" : "always predicting the most common class";
   if (result.holdout) {
     out.push(`On the ${result.holdout.rows} rows set aside it scored ${fmt(result.holdout.recommended, digits)}`
       + `${steps.length ? `, against ${fmt(result.holdout.plain, digits)} for the same model with the reference preparation` : ""}`
@@ -157,8 +158,8 @@ function buildReport(result, context, chart = "") {
 Pipeline Lab (https://colile1.github.io/pipeline-lab/). It holds column names, scores and a few cell values, but no rows from the file.</p>
 <p class="answer">${escapeHtml(context.verdict)}</p>
 ${section("Score of the recommendation", h ? htmlTable([{ "Scored on": `${result.ordered ? "the latest " : ""}${h.rows} rows${result.ordered ? "," : ""} set aside before testing`,
-    [`Recommended (${unit})`]: fmt(h.recommended, digits), "Same model, plain preparation": fmt(h.plain, digits),
-    "Always the same answer": fmt(h.guess, digits) }]) : "<p>Too few rows to set some aside, so the scores below are likely to be optimistic.</p>")}
+    [`${result.beats_guess === false ? "Best model tested" : "Recommended"} (${unit})`]: fmt(h.recommended, digits), "Same model, plain preparation": fmt(h.plain, digits),
+    [sentence(guessName(result))]: fmt(h.guess, digits) }]) : "<p>Too few rows to set some aside, so the scores below are likely to be optimistic.</p>")}
 ${h && h.mistakes ? section("Where it goes wrong", `<p>${escapeHtml(mistakesText(h, context.target))}</p>`
     + (h.mistakes.points ? "" : htmlTable(mistakesRows(h)))) : ""}
 ${result.importance ? section("Which columns matter", `<p>${escapeHtml(importanceText(result.importance))}</p>`

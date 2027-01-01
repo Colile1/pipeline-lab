@@ -68,6 +68,33 @@ def test_pure_noise_is_not_presented_as_a_working_model():
     assert out["holdout"]["recommended"] > 0.93 * out["holdout"]["guess"]
 
 
+@pytest.mark.parametrize("task", ["classification", "regression"])
+def test_a_model_of_noise_does_not_beat_guessing_and_a_real_one_does(task):
+    """Macro-F1 rates random guessing near 0.5 and one constant answer near 0.33."""
+    beaten = 0
+    for seed in range(8):
+        rng = np.random.default_rng(seed)
+        frame = pd.DataFrame(rng.normal(size=(200, 3)), columns=list("abc"))
+        frame["y"] = rng.normal(size=200) if task == "regression" else rng.choice(["no", "yes"], 200)
+        out = advisor.run(request_from(frame, "y", task))
+        beaten += out["beats_guess"]
+        if task == "classification":
+            assert out["guess_kind"] == "random" and 0.45 < out["guess"] < 0.55
+    assert beaten <= 1  # a rule for choosing will be fooled now and then
+    frame["y"] = frame["a"] + rng.normal(size=200) if task == "regression" else np.where(frame["a"] > 0, "yes", "no")
+    assert advisor.run(request_from(frame, "y", task))["beats_guess"]
+
+
+def test_guesses_are_judged_on_the_folds_the_models_had(mixed):
+    X, y = mixed.drop(columns="answer"), mixed["answer"]
+    seen = []
+    kind, scores = advisor._guess_folds(X, y, "classification", "f1", True, None)
+    folds = advisor.make_splitter("classification", "kfold", n_splits=5, seed=advisor.SEED).split(X, y)
+    for learn, test in folds:
+        seen.append(advisor._guess_score(y.iloc[learn], y.iloc[test], "classification", "f1", kind))
+    assert scores == seen
+
+
 def test_only_choices_that_can_matter_are_tested(mixed):
     numeric = pd.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
     assert advisor.candidate_changes(numeric, False) == {
@@ -346,7 +373,7 @@ def test_keeping_patients_together_shows_when_a_model_only_recognises_them():
     mixed_up = advisor.run({**together, "groups": None})
     out = advisor.run(together)
     assert mixed_up["groups"] is None and mixed_up["holdout"]["recommended"] > 0.95
-    assert out["models"][0]["plain"]["mean"] < 0.65
+    assert out["models"][0]["plain"]["mean"] < 0.65 and not out["beats_guess"]
     assert out["groups"]["tested"] + out["groups"]["set_aside"] == 60
     real = advisor.run(grouped_request(clinic(signal=2.0), "sick", "classification", ["random_forest"]))
     # What is true of new patients still shows. The rounds are used here because the

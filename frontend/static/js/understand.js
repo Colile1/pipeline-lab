@@ -3,6 +3,19 @@
 //
 // The first half has no page access, so browser/tests can run it directly.
 
+/** What the model was compared with: the best answer possible without looking at any column. */
+function guessName(result) {
+  if (result.task === "regression") return "always giving the average";
+  return result.guess_kind === "random" ? "guessing at random" : "always giving the most common answer";
+}
+
+/** Why a good score on the rows set aside was not believed, or "". */
+function luckyNote({ beats_guess: useful, higher_is_better: higher, holdout }) {
+  if (useful || !holdout || (higher ? holdout.recommended <= holdout.guess : holdout.recommended >= holdout.guess)) return "";
+  return "The best model did beat guessing on these rows, but not reliably in the rounds of testing before them, so this "
+    + "looks like luck.";
+}
+
 const percent = (n, of) => (of ? `${Math.round((100 * n) / of)}%` : "-");
 
 /** One plain sentence on the mistakes, from result.holdout. */

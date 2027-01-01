@@ -20,7 +20,7 @@ function keptEntry(result, context) {
     columns: context.columns, leftOut: context.leftOut, orderedBy: context.orderedBy || null,
     groupedBy: context.groupedBy || null,
     model: context.model, steps: context.steps, metric: result.metric, higher: result.higher_is_better,
-    score: holdout ? holdout.recommended : best.final.mean, guess: holdout ? holdout.guess : result.guess,
+    score: holdout ? holdout.recommended : best.final.mean, guess: holdout ? holdout.guess : result.guess, useful: result.beats_guess,
     unseen: holdout ? holdout.rows : 0,
   };
 }
@@ -62,10 +62,11 @@ function keptGroups(entries) {
 function keptRow(entry) {
   const digits = entry.metric === "rmse" ? 4 : 3;
   return {
+    Remove: "", // first, so that a wide table cannot push it out of sight
     Kept: new Date(entry.kept).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
-    Recommended: [entry.model, ...entry.steps].join(", "),
+    "Best model": [entry.model, ...entry.steps].join(", ") + (entry.useful === false ? " (not better than guessing)" : ""),
     "Left out": entry.leftOut.join(", ") || "none",
-    Rows: entry.unseen ? `${entry.rows}, ${entry.unseen} unseen` : entry.rows, Order: entry.orderedBy ? `by ${entry.orderedBy}` : entry.groupedBy ? `mixed, each ${entry.groupedBy} together` : "mixed",
+    Rows: entry.unseen ? `${entry.rows}, ${entry.unseen} unseen` : entry.rows, Order: entry.orderedBy ? `by ${entry.orderedBy}` : entry.groupedBy ? `${entry.groupedBy} together` : "mixed",
     [entry.metric === "rmse" ? "RMSE" : "Macro-F1"]: fmt(entry.score, digits),
     Guessing: fmt(entry.guess, digits),
   };
@@ -95,12 +96,12 @@ function drawKept() {
   };
   keptGroups(entries).forEach((group) => {
     holder.appendChild(heading(`${group[0].file}, predicting "${group[0].target}". ${group[0].higher ? "Higher" : "Lower"} is better.`, 3, "check-title"));
-    const table = buildTable(group.map((entry) => ({ ...keptRow(entry), Remove: "" })));
+    const table = buildTable(group.map((entry) => keptRow(entry)));
     table.querySelectorAll("tbody tr").forEach((tr, i) => {
       const remove = button("Remove", () => change(entries.filter((e) => e !== group[i])));
-      remove.setAttribute("aria-label", `Remove the result kept ${tr.firstElementChild.textContent}`);
-      clearChildren(tr.lastElementChild);
-      tr.lastElementChild.appendChild(remove);
+      remove.setAttribute("aria-label", `Remove the result kept ${tr.children[1].textContent}`);
+      clearChildren(tr.firstElementChild);
+      tr.firstElementChild.appendChild(remove);
     });
     const wrap = document.createElement("div");
     wrap.className = "table-scroll";

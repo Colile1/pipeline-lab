@@ -555,9 +555,9 @@ function verdictText(result, targetName) {
   const measured = result.holdout || {
     recommended: best.final.mean, plain: best.plain.mean, guess: result.guess,
   };
-  if (!beats(measured.recommended, measured.guess)) {
-    return { kind: "unclear", text: `Nothing tested predicts "${targetName}" better than always giving the `
-      + "same answer. These columns may not hold what is needed, and preparation cannot fix that." };
+  if (!result.beats_guess) {
+    return { kind: "unclear", text: `Nothing tested predicts "${targetName}" reliably better than ${guessName(result)}. `
+      + "These columns may not hold what is needed, and preparation cannot fix that." };
   }
   const kept = best.final.kept.map((k) => optionName(k.component, k.level));
   if (!kept.length) {
@@ -596,12 +596,14 @@ function showResult(result, choice) {
   if (result.holdout) {
     const tiles = document.createElement("div");
     tiles.className = "stat-strip";
-    [["Recommended", "recommended"], ["Same model, plain preparation", "plain"],
-      ["Always giving the same answer", "guess"]].forEach(([label, key]) =>
+    [[verdict.useful ? "Recommended" : "Best model tested", "recommended"], ["Same model, plain preparation", "plain"],
+      [guessName(result)[0].toUpperCase() + guessName(result).slice(1), "guess"]].forEach(([label, key]) =>
       tiles.appendChild(statTile(label, fmt(result.holdout[key], digits))));
     answer.appendChild(tiles);
     answer.appendChild(paragraph(`${measure} on ${result.ordered ? "the latest " : ""}${result.holdout.rows} rows${result.ordered ? "," : " that were"} set aside before any `
       + `testing. ${result.higher_is_better ? "Higher" : "Lower"} is better.`, "caption"));
+    const luck = luckyNote(result);
+    if (luck) answer.appendChild(paragraph(luck, "caption"));
     if (result.groups && result.groups.set_aside < FEW_GROUPS_ASIDE) {
       answer.appendChild(paragraph(`Those rows come from only ${result.groups.set_aside} groups by "${choice.byGroup.column}", so this score `
         + `could easily have come out higher or lower. The average in testing, over ${result.groups.tested} other groups, was `
@@ -725,8 +727,8 @@ function modelsCard(result, measure, digits) {
     { "plain preparation": bars((m) => m.plain.mean), "after the changes kept": bars((m) => m.final.mean) },
     {
       xLabel: "model", yLabel: measure, higherIsBetter: result.higher_is_better, fromZero: true,
-      caption: `Average over ${result.folds} rounds of testing on ${result.rows_tested} rows. Always giving `
-        + `the same answer scores ${fmt(result.guess, digits)}.`,
+      caption: `Average over ${result.folds} rounds of testing on ${result.rows_tested} rows. `
+        + `${guessName(result)[0].toUpperCase()}${guessName(result).slice(1)} scores ${fmt(result.guess, digits)}.`,
     },
   ));
   result.models.forEach((m) => {

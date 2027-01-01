@@ -72,6 +72,12 @@ test("a grouped test says so, and is never described as plain shuffling", () => 
   assert.doesNotMatch(text, /shuffled rows|set aside at random|undefined/);
 });
 
+test("the guess a model is compared with is named as what it was", () => {
+  assert.match(js.resultsText(result({ guess_kind: "random" }), context()), /guessing at random in the proportions of the classes scored 0\.351/);
+  assert.match(js.buildReport(result({ guess_kind: "random" }), context()), /Guessing at random/);
+  assert.match(js.buildReport(result({ guess_kind: "same" }), context()), /Always giving the most common answer/);
+});
+
 test("mistakes and columns are in the report", () => {
   const full = result({ importance: [{ name: "<age>", drop: 0.12, spread: 0.01, matters: true }] });
   full.holdout.mistakes = { labels: ["no", "yes"], table: [[30, 3], [8, 20]], pooled_correct: 0 };

@@ -111,6 +111,14 @@ The site spots likely ID columns and offers to keep their rows together. It does
 not decide alone, because mixed rows are the right test for a model that will
 meet the same people again.
 
+**A floor worth beating.** The first public version compared each model with
+always giving the same answer. On the score used here, random guessing does much
+better than that, so models that had learned nothing were recommended. Now a
+model must beat the better way of guessing twice: in the rounds, and on rows set
+aside. On made-up data with nothing to learn, the old rule was fooled at least 86
+percent of the time and the new one 6 to 9 percent
+([the measurement](browser/tests/guess_rule.py)).
+
 **Mean filling as the baseline, not deleting rows.** Deleting incomplete rows
 looked strong in an early analysis. It was being scored on a smaller, easier
 set of rows. The finding was withdrawn, and the tool avoids the same trap.

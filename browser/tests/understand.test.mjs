@@ -13,6 +13,13 @@ test("the sentence names the answer that is missed most, with counts that add up
     "5 of the 5 rows set aside were predicted correctly.");
 });
 
+test("a good score that was not believed is explained, and only then", () => {
+  const note = (useful, recommended, higher = true) => js.luckyNote({ beats_guess: useful, higher_is_better: higher, holdout: { recommended, guess: 0.5 } });
+  assert.match(note(false, 0.7), /looks like luck/);
+  assert.match(note(false, 0.3, false), /looks like luck/);
+  assert.deepEqual([note(true, 0.7), note(false, 0.4), js.luckyNote({ beats_guess: false, holdout: null })], ["", "", ""]);
+});
+
 test("the table reads across, and pooled answers keep their own count", () => {
   assert.deepEqual(plain(js.mistakesRows(classes()))[1],
     { "Real answer": "yes", "Predicted no": 8, "Predicted yes": 20, "Found correctly": "20 of 28 (71%)" });

@@ -25,7 +25,6 @@ import warnings
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.model_selection import (
     GroupKFold,
     StratifiedGroupKFold,
@@ -35,7 +34,7 @@ from sklearn.model_selection import (
 
 from piplab.components import encoding
 from piplab.evaluation.metrics import metrics_for
-from piplab.evaluation.protocols import evaluate
+from piplab.evaluation.protocols import evaluate, make_splitter
 from piplab.pipelines.compose import build_pipeline, column_roles, selected_feature_counts
 
 SEED = 671
@@ -52,6 +51,7 @@ WIN_SHARE = 0.8
 MAX_CLASSES_SHOWN = 12
 MAX_POINTS_SHOWN = 300
 SCRAMBLES = 10
+RANDOM_GUESSES = 20
 
 # Mean imputation is the reference, not the study's row deletion: deleting
 # rows scores a method on a different, easier set of rows, which is the
@@ -220,6 +220,8 @@ def run(request: dict, on_progress=None) -> dict:
     _LAST.update(X=X.drop(columns=empty), y=y, task=task, model=best["model"],
                  levels=best["final"]["levels"])
     counts = selected_feature_counts(final)
+    guess_kind, guesses = _guess_folds(X_dev, y_dev, task, metric, higher, splits)
+    holdout = _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final, guess_kind)
     importance = column_importance(final, X_hold, y_hold, task, metric, higher)
     step(f"{best['model']}: which columns matter")
     return {
@@ -236,10 +238,12 @@ def run(request: dict, on_progress=None) -> dict:
         "rows_tested": len(X_dev),
         "columns_dropped": empty,
         "changes": changes,
-        "guess": _guess_score(X_dev, y_dev, task, metric, splits),
+        "guess": float(np.mean(guesses)),
+        "guess_kind": guess_kind,
+        "beats_guess": _beats_guess(guesses, best["final"]["scores"], holdout, higher),
         "models": results,
         "best_model": best["model"],
-        "holdout": _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final),
+        "holdout": holdout,
         "importance": importance,
         "code": pipeline_code(
             levels=best["final"]["levels"], model=best["model"], task=task,
@@ -477,7 +481,7 @@ def _combine(X, y, task, model, metric, higher, plain, kept, splits) -> dict:
     combination is scored too and used only if it beats the best single one.
     """
     if not kept:
-        return {"levels": dict(PLAIN), "kept": [], "mean": float(np.mean(plain)),
+        return {"levels": dict(PLAIN), "kept": [], "scores": plain, "mean": float(np.mean(plain)),
                 "sd": float(np.std(plain, ddof=1))}
     single = max(kept.values(), key=lambda t: t["gain"])
     chosen, scores = {single["component"]: single["level"]}, single["scores"]
@@ -487,7 +491,7 @@ def _combine(X, y, task, model, metric, higher, plain, kept, splits) -> dict:
         if compare_folds(scores, folds[metric], higher)["gain"] > 0:
             chosen, scores = together, folds[metric]
     return {"levels": {**PLAIN, **chosen},
-            "kept": [{"component": c, "level": v} for c, v in chosen.items()],
+            "kept": [{"component": c, "level": v} for c, v in chosen.items()], "scores": scores,
             "mean": float(np.mean(scores)), "sd": float(np.std(scores, ddof=1))}
 
 
@@ -502,37 +506,64 @@ def _fit(X, y, task, model, levels, quiet=True):
         return pipeline.fit(X, y)
 
 
-def _guess(task):
-    return (DummyClassifier(strategy="most_frequent") if task == "classification"
-            else DummyRegressor(strategy="mean"))
+def _guess_score(y_learn, y_test, task, metric, kind) -> float:
+    """Score of answering without looking at any column.
+
+    kind "same" always gives the average or the most common class. kind
+    "random" draws classes in their usual proportions, which macro-F1 rates
+    higher than one constant answer; it is averaged over many draws.
+    """
+    score = metrics_for(task)[metric]
+    rows = len(y_test)
+    if kind == "same":
+        guess = float(np.mean(y_learn)) if task == "regression" else y_learn.mode().iloc[0]
+        return score(y_test, np.full(rows, guess, dtype=float if task == "regression" else object))
+    rng = np.random.default_rng(SEED)
+    pool = y_learn.to_numpy()
+    return float(np.mean([score(y_test, rng.choice(pool, rows)) for _ in range(RANDOM_GUESSES)]))
 
 
-def _guess_score(X, y, task, metric, splits=None) -> float:
-    """Score of always giving the same answer: the floor a model must beat."""
-    if splits is not None:  # judged like the models, on rows it did not learn from
-        scores = []
-        for learn, test in splits:
-            guess = _guess(task).fit(np.zeros((len(learn), 1)), y.iloc[learn])
-            scores.append(metrics_for(task)[metric](y.iloc[test], guess.predict(np.zeros((len(test), 1)))))
-        return float(np.mean(scores))
-    predictions = _guess(task).fit(np.zeros((len(y), 1)), y).predict(np.zeros((len(y), 1)))
-    return metrics_for(task)[metric](y, predictions)
+def _guess_folds(X, y, task, metric, higher, splits) -> tuple[str, list[float]]:
+    """The better way of guessing, scored on the folds the models had.
+
+    Output: (kind, score per fold). This is the floor a model must beat.
+    """
+    if splits is None:
+        splits = list(make_splitter(task, "kfold", n_splits=FOLDS, seed=SEED).split(X, y))
+    kinds = ("same", "random") if task == "classification" else ("same",)
+    scores = {kind: [_guess_score(y.iloc[learn], y.iloc[test], task, metric, kind)
+                     for learn, test in splits] for kind in kinds}
+    kind = (max if higher else min)(scores, key=lambda k: np.mean(scores[k]))
+    return kind, scores[kind]
 
 
-def _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final) -> dict | None:
+def _beats_guess(guesses, scores, holdout, higher) -> bool:
+    """Whether the model is worth using at all.
+
+    It must win in the rounds by the rule every change is held to, and again
+    on the rows set aside. Without such rows the gain must be twice its
+    error. browser/tests/guess_rule.py measures how often this is fooled.
+    """
+    rounds = compare_folds(guesses, scores, higher)
+    if holdout is None:
+        return rounds["kept"] and rounds["gain"] > 2 * rounds["standard_error"]
+    better = holdout["recommended"] - holdout["guess"]
+    return rounds["kept"] and bool(better > 0 if higher else better < 0)
+
+
+def _score_holdout(X_dev, y_dev, X_hold, y_hold, task, best, metric, final, guess_kind) -> dict | None:
     """Score the recommendation once on rows that chose nothing."""
     if X_hold is None:
         return None
     score = metrics_for(task)[metric]
     plain = _fit(X_dev, y_dev, task, best["model"], PLAIN)
-    guess = _guess(task).fit(np.zeros((len(y_dev), 1)), y_dev)
     predicted = final.predict(X_hold)
     return {
         "rows": len(X_hold),
         "recommended": score(y_hold, predicted),
         "mistakes": describe_mistakes(y_hold, predicted, task),
         "plain": score(y_hold, plain.predict(X_hold)),
-        "guess": score(y_hold, guess.predict(np.zeros((len(y_hold), 1)))),
+        "guess": _guess_score(y_dev, y_hold, task, metric, guess_kind),
     }
 
 

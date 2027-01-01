@@ -43,7 +43,6 @@ for (const [, name, targetName] of examples) {
   python.globals.set("request_json", JSON.stringify({ columns }));
   const { predictions } = JSON.parse(python.runPython("json.dumps(advisor.predict(json.loads(request_json)), allow_nan=False)"));
   assert.equal(predictions.length, 5, `${name}: predictions are missing`);
-  const beats = result.higher_is_better ? (a, b) => a > b : (a, b) => a < b;
-  assert.ok(beats(result.holdout.recommended, result.holdout.guess), `${name}: no better than guessing`);
+  assert.ok(result.beats_guess, `${name}: no better than guessing`);
 }
 console.log(`finished after ${seconds()} s`);
