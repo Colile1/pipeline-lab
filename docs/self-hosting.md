@@ -1,7 +1,8 @@
 # Running Pipeline Lab inside an organisation
 
-**First:** the project has no licence yet, so ask the author before you run your own
-copy. Using the public site needs no permission.
+**First:** all rights are reserved, so you need the author's written permission to run your
+own copy. Ask in an [issue](https://github.com/Colile1/pipeline-lab/issues). Using the public
+site needs no permission. See [LICENSE](../LICENSE).
 
 Some organisations block public sites, or want the tool on their own network. It is a
 folder of files: there is no database, server program or account to run, and it

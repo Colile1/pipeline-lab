@@ -1,0 +1,24 @@
+Copyright (c) 2026-2027 Colile Sibanda. All rights reserved.
+
+This covers Pipeline Lab: the code, text and design in this repository, and
+the research engine in the repository pipeline-lab-engine.
+
+You may:
+- use the public site, https://colile1.github.io/pipeline-lab/, free of charge,
+  also at work;
+- use, change and share the reports, scripts and predictions that the site makes
+  for you;
+- read the code on GitHub, and do there what GitHub's Terms of Service allow for
+  public repositories.
+
+Everything else needs written permission from the author first. This includes
+copying, changing, distributing or selling the code, and running your own copy of
+the site. To ask, open an issue:
+https://github.com/Colile1/pipeline-lab/issues
+
+Software and data by other people are not covered by this notice. They keep
+their own licences, listed at
+https://colile1.github.io/pipeline-lab/licences.html
+
+Pipeline Lab is provided as it is, without any warranty. As far as the law allows,
+the author is not liable for loss or damage that comes from using it.

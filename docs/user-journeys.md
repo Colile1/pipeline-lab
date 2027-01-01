@@ -67,6 +67,6 @@ is a SQLite file in the engine's repository.
 | Thinks of colleagues | Can everyone use it? | Each release is checked for accessibility faults, and About says what has not been tested |
 | Reads the small print | Who made it, and what is in it? | About, and Licences and credits |
 | Imagines a bad day | What if it breaks, or is wrong? | A problem form, a version on each page, and a list of what it cannot do |
-| Wants a private copy | May we run our own? | Not yet: the code has no licence. About says so |
+| Wants a private copy | May we run our own? | Only with permission: all rights are reserved. About says how to ask |
 
 **It worked when** they can say yes or no without writing to the author.

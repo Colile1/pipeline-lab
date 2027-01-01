@@ -13,6 +13,14 @@ The author asked for a site a company could rely on. The gap was not features. I
 was the questions a careful organisation asks first: who made this, is the data
 safe, does it work in our browser, and can the answer be believed?
 
+### All rights reserved
+- **Why:** the site said "no licence yet", which left people guessing. The author owns the
+  work and chose to reserve all rights.
+- **How:** a `LICENSE` file, and the same message on the About and Licences pages and in the
+  README. The site stays free to use, also at work, and the reports, scripts and predictions
+  it makes belong to the visitor to use. Running a private copy needs permission, so no
+  package for companies will be offered.
+
 ### The first security scan
 - **Found:** two reports, and neither could affect a visitor. A query in the local app
   used column names from a request, after checking them against a fixed list. A test

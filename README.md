@@ -162,7 +162,7 @@ nobody has certified it, and it has not been tried with a screen reader.
 
 ## Run it yourself
 
-You need Python 3.11, Node 24 and both repositories side by side.
+Running your own copy needs permission (see [Copyright](#copyright)). You need Python 3.11, Node 24 and both repositories side by side.
 
 ```bash
 git clone https://github.com/Colile1/pipeline-lab
@@ -201,6 +201,12 @@ degree submission, how it was made and how it was checked.
 
 Report faults through the [problem form](https://github.com/Colile1/pipeline-lab/issues/new?template=problem.yml).
 For anything that could expose a visitor's data, read [SECURITY.md](SECURITY.md) first.
+
+## Copyright
+
+Copyright 2026-2027 Colile Sibanda. All rights reserved. The site is free to use,
+and what it makes for you is yours. Copying the code or running your own copy needs
+written permission. See [LICENSE](LICENSE).
 
 ## About
 

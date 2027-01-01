@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.0.1",
+    "date": "1 January 2027",
+    "changes": [
+      "The terms are now clear: the site and what it makes for you are free to use, and all rights to the code are reserved."
+    ]
+  },
+  {
     "version": "1.0.0",
     "date": "1 January 2027",
     "changes": [
