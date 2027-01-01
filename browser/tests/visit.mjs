@@ -148,6 +148,12 @@ export async function visit(page, base, say = console.log, axe = "") {
 
   calm("check.html");
 
+  await page.evaluate(() => { setTimeout(() => { throw new Error("planted fault"); }, 0); });
+  await page.locator("#fault", { hasText: "planted fault" }).waitFor();
+  assert.match(await page.locator("#fault a").getAttribute("href"), /issues\/new/);
+  assert.deepEqual(trouble.splice(0).filter((t) => !t.includes("planted fault")), []);
+  say("a fault in the page is explained");
+
   // GitHub only shows the page for wrong addresses on the real site.
   if (base.startsWith("https:")) {
     const answer = await page.goto(`${base}no-such-page/at-all`, { waitUntil: "networkidle" });

@@ -66,6 +66,10 @@
     </nav>
 
     <main class="content" id="main">
+      {% if static_site %}
+      <noscript><p class="banner banner-error">This site needs JavaScript, because the
+        tests run in your browser and not on a server. Turn it on for this site and reload the page.</p></noscript>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>

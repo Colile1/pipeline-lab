@@ -168,6 +168,32 @@ function statTile(label, value, note) {
   return tile;
 }
 
+/**
+ * Say so when part of a page breaks, instead of leaving a button that does nothing.
+ * The reason is shown to the visitor and sent nowhere.
+ */
+function showFault(reason) {
+  const main = document.getElementById("main");
+  if (!main || document.getElementById("fault")) return;
+  const box = document.createElement("div");
+  box.id = "fault";
+  box.className = "banner banner-error";
+  box.setAttribute("role", "alert");
+  box.append("A part of this page stopped working. Reload the page and try again. Your file was not "
+    + `changed or sent anywhere. The browser's reason: ${reason || "none given"}. `);
+  const footer = document.querySelector(".site-footer a[href*='issues/new']");
+  if (footer) {
+    const link = document.createElement("a");
+    link.href = footer.href;
+    link.textContent = "Report a problem";
+    box.appendChild(link);
+  }
+  main.prepend(box);
+}
+
+window.addEventListener("error", (event) => event.message && showFault(event.message));
+window.addEventListener("unhandledrejection", (event) => showFault(event.reason && event.reason.message));
+
 /** Let the keyboard reach every part of the page that scrolls sideways. */
 function reachScrollers() {
   document.querySelectorAll(".table-scroll, .chart-figure, .code-view, .content > .card").forEach((node) => {

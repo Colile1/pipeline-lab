@@ -297,7 +297,7 @@ function summaryOf(choice) {
 function drawSummary() {
   const holder = byId("summary-table");
   clearChildren(holder);
-  if (!byId("summary-detail").open) return; // worked out only when someone looks
+  if (!state.file || !byId("summary-detail").open) return; // worked out only when someone looks
   const [numbers, categories] = summaryOf(currentChoice());
   holder.appendChild(paragraph("The columns in use, over the rows that have an answer. This is often the first table in a "
     + "write-up, and it is in the report too."));

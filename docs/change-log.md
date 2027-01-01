@@ -13,6 +13,27 @@ The author asked for a site a company could rely on. The gap was not features. I
 was the questions a careful organisation asks first: who made this, is the data
 safe, does it work in our browser, and can the answer be believed?
 
+### Firefox and Safari's engine, and a daily visit
+- **Why:** a company does not choose its browser to suit this site, and until now only Chromium
+  was tested. Nothing watched the site between releases either.
+- **How:** the whole visit now runs in Chromium, Firefox and WebKit before a release, and a
+  release waits for all three. The same visit runs on the live site once a day, and
+  GitHub emails the owner if it fails. WebKit on Linux is close to Safari on a Mac or iPhone, but it
+  is not the same program.
+- **Also:** the tools that build the site are pinned to exact commits, so a tool that
+  is taken over cannot change a release unnoticed. Updates are proposed monthly. CodeQL reads the
+  code for security faults every week and on every release.
+- **Found by it at once:** opening the column summary before choosing a file raised an
+  error in all three browsers. The release was stopped and the fault fixed. The author's own
+  test browser had been hiding such errors.
+
+### A page that breaks says so
+- **Why:** when a script failed, a button simply did nothing.
+- **How:** a message gives the browser's reason, says that the file was not changed or sent
+  anywhere, and links to the problem form. The reason is not sent along. Without JavaScript the page
+  says what is needed.
+- **Checked by:** the release visit breaks a page on purpose and looks for the message.
+
 ### The guess rule holds on all four other kinds of data
 - **Result:** 6 685 made-up datasets were tested, and 165 more were refused with a reason.
   The live rule recommended a useless model at most 6.1 percent of the time, within the
