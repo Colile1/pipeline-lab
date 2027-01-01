@@ -1,0 +1,30 @@
+name: Daily visit
+
+# Uses the live site once a day, as a person would, and emails the owner when
+# something is broken. GitHub stops schedules in a repository that has had no
+# commit for 60 days, and sends an email first; docs/runbook.md says what to do.
+on:
+  schedule:
+    - cron: "40 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    name: visit (${{ matrix.browser }})
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: "24" }
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.66.1 axe-core@4.14.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+          node browser/tests/visit.mjs https://colile1.github.io/pipeline-lab/ ${{ matrix.browser }}

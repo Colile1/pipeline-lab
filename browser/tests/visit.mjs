@@ -147,6 +147,15 @@ export async function visit(page, base, say = console.log, axe = "") {
   say("a result can be kept, survives a reload, moves as a file and can be removed");
 
   calm("check.html");
+
+  // GitHub only shows the page for wrong addresses on the real site.
+  if (base.startsWith("https:")) {
+    const answer = await page.goto(`${base}no-such-page/at-all`, { waitUntil: "networkidle" });
+    assert.equal(answer.status(), 404);
+    await page.getByRole("heading", { name: "There is no page at this address" }).waitFor();
+    assert.equal(trouble.filter((t) => !t.includes("404")).length, 0, trouble.join("\n"));
+    say("a wrong address gets a helpful page");
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
