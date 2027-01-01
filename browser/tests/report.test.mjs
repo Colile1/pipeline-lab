@@ -52,7 +52,7 @@ test("the report shows every score and cannot run anything from the file", () =>
     findings: [{ level: "fix", title: nasty, why: nasty }] }));
   assert.ok(!html.includes("<img") && !html.includes("<b>"));
   for (const number of ["0.811", "0.836", "0.734", "0.351", "0.790", "0.044", "+0.111", "5 of 5"]) assert.ok(html.includes(number), number);
-  assert.doesNotMatch(html, /undefined|NaN|<script|<[^>]* src=|https?:\/\/(?!colile1)/);
+  assert.doesNotMatch(html, /undefined|NaN|<script|<[^>]* src=|https?:\/\/(?!colile1)/i);
 });
 
 test("a test in date order is never described as mixed", () => {

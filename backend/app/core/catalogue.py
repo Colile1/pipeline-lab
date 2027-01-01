@@ -115,12 +115,16 @@ def connect():
 
 
 def _check(name: str, allowed, what: str) -> str:
-    """Validate an identifier before it is interpolated into SQL."""
-    if name not in allowed:
-        raise CatalogueError(
-            f"unknown {what} {name!r}; valid: {', '.join(sorted(allowed))}"
-        )
-    return name
+    """Validate an identifier before it is interpolated into SQL.
+
+    Output: our own copy of the name, so no text from a request reaches SQL.
+    """
+    for known in allowed:
+        if known == name:
+            return known
+    raise CatalogueError(
+        f"unknown {what} {name!r}; valid: {', '.join(sorted(allowed))}"
+    )
 
 
 def record_mtime() -> float:
@@ -234,10 +238,10 @@ def aggregate(x: str, y: str, group: str = "none",
     Succeeded runs only: a skipped run has a reason, not a score, and
     averaging it in would quietly bias every series it touches.
     """
-    _check(x, DIMENSIONS, "x dimension")
-    _check(y, METRICS, "metric")
+    x = _check(x, DIMENSIONS, "x dimension")
+    y = _check(y, METRICS, "metric")
     if group != "none":
-        _check(group, DIMENSIONS, "group dimension")
+        group = _check(group, DIMENSIONS, "group dimension")
 
     where = [f"status = 'succeeded'", f"{y} is not null"]
     params: list = []

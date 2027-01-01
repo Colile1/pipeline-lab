@@ -13,6 +13,14 @@ The author asked for a site a company could rely on. The gap was not features. I
 was the questions a careful organisation asks first: who made this, is the data
 safe, does it work in our browser, and can the answer be believed?
 
+### The first security scan
+- **Found:** two reports, and neither could affect a visitor. A query in the local app
+  used column names from a request, after checking them against a fixed list. A test
+  looked for script tags in small letters only.
+- **How:** the app now uses its own copy of the name, so nothing from a request
+  reaches the query. The test ignores capitals.
+- **Checked by:** 49 app tests and the 10 report tests.
+
 ### Real patterns in numbers are no longer called luck so often
 - **Why:** the site told people with small files that a useful model might be luck. With
   100 rows it recognised 14 to 18 percent of real patterns in ordinary numbers.
